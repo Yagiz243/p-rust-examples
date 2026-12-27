@@ -37,14 +37,14 @@ jobs:
         run: |
           for app in showcase shop; do (cd $app && p-rust build mac); done
           mkdir -p mac && cp target/p-rust/*-mac.zip mac/ && ls -la mac
-          app="target/p-rust/Vitrine.app"
-          lipo -archs "$app/Contents/MacOS/vitrine" | grep x86_64 | grep arm64
+          app="target/p-rust/Showcase.app"
+          lipo -archs "$app/Contents/MacOS/showcase" | grep x86_64 | grep arm64
           plutil -lint "$app/Contents/Info.plist"
           codesign --verify --deep --strict "$app"
       - name: Use the apps
         env:
           P_RUST_ESSAI: /tmp/p-rust-essai.js
-          VITRINE: http://localhost:3088
+          SHOWCASE: http://localhost:3088
         run: |
           for app in todo showcase; do (cd $app && p-rust build mac); done
           python3 tests/media_server.py 3088 showcase/images > /tmp/images.log 2>&1 &
@@ -87,4 +87,4 @@ jobs:
       - env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
         run: |
           gh release view demo >/dev/null 2>&1 || gh release create demo --prerelease --target "$GITHUB_SHA" --title "Demo apps" --notes "Demo apps built with P-Rust."
-          gh release upload demo Vitrine-mac.zip Wenze-mac.zip --clobber
+          gh release upload demo Showcase-mac.zip Wenze-mac.zip --clobber

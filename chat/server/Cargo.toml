@@ -1,11 +1,11 @@
 [package]
-name = "discussion-serveur"
+name = "chat-server"
 version = "0.2.0"
 edition = "2021"
 publish = false
 
 [dependencies]
-discussion-types = { path = "../types" }
+chat-types = { path = "../types" }
 aes-gcm = "0.10"
 argon2 = "0.5"
 base64 = "0.22"

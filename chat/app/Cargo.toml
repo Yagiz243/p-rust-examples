@@ -1,5 +1,5 @@
 [package]
-name = "discussion"
+name = "chat"
 version = "0.2.0"
 edition = "2021"
 publish = false
@@ -9,13 +9,14 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 p-rust = { git = "https://github.com/Yagiz243/p-rust" }
-discussion-types = { path = "../types" }
+chat-types = { path = "../types" }
 serde = "1"
 serde_json = "1"
 
 [package.metadata.p-rust]
-nom = "Palabre"
+name = "Palabre"
 id = "framework.rust.discussion"
-couleur = "#62C0F7"
+color = "#62C0F7"
 description = "Écris, parle et partage avec tes amis."
-permissions = ["notifications", "position", "micro"]
+language = "fr"
+permissions = ["notifications", "location", "microphone"]

@@ -1,5 +1,5 @@
 //! Palabre : une messagerie par numéro de téléphone.
-use discussion_types::*;
+use chat_types::*;
 use p_rust::device::{self, Media, Notification, Photo, Position};
 use p_rust::http::{Error, Request, Response};
 use p_rust::live::Event;

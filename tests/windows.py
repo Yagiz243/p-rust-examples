@@ -39,15 +39,15 @@ class Fenetre:
 
 
 with sync_playwright() as p:
-    f = Fenetre(p, "Voyage")
+    f = Fenetre(p, "Trip")
     g = f.page
     print("adresse :", g.url)
-    g.get_by_label("Départ", exact=True).select_option("Kinshasa")
-    g.get_by_label("Arrivée").select_option("Matadi")
-    g.get_by_label("Bagages").fill("25")
+    g.get_by_label("From", exact=True).select_option("Kinshasa")
+    g.get_by_label("To", exact=True).select_option("Matadi")
+    g.get_by_label("Luggage").fill("25")
     ecran("windows-1-voyage")
     f.fermer()
-    f = Fenetre(p, "Voyage")
+    f = Fenetre(p, "Trip")
     assert f.page.get_by_text("25 kg").is_visible(), "l'enregistrement est perdu"
     f.fermer()
     print("Voyage : réussi, et l'enregistrement est gardé.")

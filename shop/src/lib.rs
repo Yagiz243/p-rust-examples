@@ -1,527 +1,527 @@
-//! Wenze, un marché de démonstration : connexion simulée, catalogue, favoris et panier.
-mod dessins;
+//! Wenze, a demo market: simulated sign-in, catalogue, favourites and cart.
+mod art;
 
 use serde::{Deserialize, Serialize};
 use p_rust::*;
 
 #[derive(Clone, Copy, PartialEq)]
-pub enum Rayon {
-    Fruits,
-    Legumes,
-    Frais,
+pub enum Aisle {
+    Fruit,
+    Vegetables,
+    Fresh,
 }
 
-impl Rayon {
-    fn nom(self) -> &'static str {
+impl Aisle {
+    fn name(self) -> &'static str {
         match self {
-            Rayon::Fruits => "Fruits",
-            Rayon::Legumes => "Légumes",
-            Rayon::Frais => "Pain et poisson",
+            Aisle::Fruit => "Fruit",
+            Aisle::Vegetables => "Vegetables",
+            Aisle::Fresh => "Bread and fish",
         }
     }
 }
 
-struct Produit {
-    nom: &'static str,
-    dessin: fn() -> Art,
-    fond: u32,
-    rayon: Rayon,
-    prix: u32,
-    unite: &'static str,
+struct Product {
+    name: &'static str,
+    art: fn() -> Art,
+    background: u32,
+    aisle: Aisle,
+    price: u32,
+    unit: &'static str,
     description: &'static str,
 }
 
-// Produits et prix inventés pour la démonstration.
-const PRODUITS: [Produit; 8] = [
-    Produit { nom: "Mangue", dessin: dessins::mangue, fond: 0xffe6b8, rayon: Rayon::Fruits, prix: 1500, unite: "la pièce", description: "Mûre à point, sucrée et juteuse. À manger nature ou en jus." },
-    Produit { nom: "Ananas", dessin: dessins::ananas, fond: 0xfdf0bd, rayon: Rayon::Fruits, prix: 3500, unite: "la pièce", description: "Parfumé et bien jaune à l'intérieur. Coupe-le en tranches et sers-le frais." },
-    Produit { nom: "Avocat", dessin: dessins::avocat, fond: 0xdfeebd, rayon: Rayon::Fruits, prix: 1000, unite: "la pièce", description: "Fondant et doux. Parfait en salade ou écrasé sur du pain." },
-    Produit { nom: "Tomate", dessin: dessins::tomate, fond: 0xffd9d0, rayon: Rayon::Legumes, prix: 2500, unite: "le panier", description: "Rouges et fermes, prêtes pour la sauce ou la salade." },
-    Produit { nom: "Banane", dessin: dessins::banane, fond: 0xfff3c7, rayon: Rayon::Fruits, prix: 2000, unite: "les six", description: "Six bananes douces, pour le goûter ou le petit déjeuner." },
-    Produit { nom: "Piment", dessin: dessins::piment, fond: 0xffdcd2, rayon: Rayon::Legumes, prix: 800, unite: "la poignée", description: "Très fort. Une petite quantité suffit pour toute la marmite." },
-    Produit { nom: "Poisson", dessin: dessins::poisson, fond: 0xd3eaf4, rayon: Rayon::Frais, prix: 9000, unite: "la pièce", description: "Vidé et nettoyé, prêt à griller ou à cuire à l'étouffée." },
-    Produit { nom: "Pain", dessin: dessins::pain, fond: 0xf5e3c6, rayon: Rayon::Frais, prix: 1200, unite: "la baguette", description: "Croûte dorée et mie tendre, cuit le matin." },
+// Products and prices made up for the demo.
+const PRODUCTS: [Product; 8] = [
+    Product { name: "Mango", art: art::mango, background: 0xffe6b8, aisle: Aisle::Fruit, price: 1500, unit: "each", description: "Ripe, sweet and juicy. Eat it as it is or drink it as juice." },
+    Product { name: "Pineapple", art: art::pineapple, background: 0xfdf0bd, aisle: Aisle::Fruit, price: 3500, unit: "each", description: "Fragrant and golden inside. Slice it and serve it cold." },
+    Product { name: "Avocado", art: art::avocado, background: 0xdfeebd, aisle: Aisle::Fruit, price: 1000, unit: "each", description: "Soft and mild. Perfect in a salad or mashed on bread." },
+    Product { name: "Tomato", art: art::tomato, background: 0xffd9d0, aisle: Aisle::Vegetables, price: 2500, unit: "a basket", description: "Red and firm, ready for sauce or salad." },
+    Product { name: "Banana", art: art::banana, background: 0xfff3c7, aisle: Aisle::Fruit, price: 2000, unit: "for six", description: "Six sweet bananas, for a snack or breakfast." },
+    Product { name: "Chilli", art: art::chilli, background: 0xffdcd2, aisle: Aisle::Vegetables, price: 800, unit: "a handful", description: "Very hot. A little is enough for the whole pot." },
+    Product { name: "Fish", art: art::fish, background: 0xd3eaf4, aisle: Aisle::Fresh, price: 9000, unit: "each", description: "Gutted and cleaned, ready to grill or steam." },
+    Product { name: "Bread", art: art::bread, background: 0xf5e3c6, aisle: Aisle::Fresh, price: 1200, unit: "a loaf", description: "Golden crust and soft crumb, baked this morning." },
 ];
 
-const LIVRAISON: u32 = 2000;
+const DELIVERY: u32 = 2000;
 
 #[derive(Clone, Copy, PartialEq)]
-pub enum Onglet {
-    Accueil,
+pub enum Section {
+    Home,
     Catalogue,
-    Panier,
-    Profil,
+    Cart,
+    Profile,
 }
 
-/// Un écran ouvert par-dessus les onglets.
+/// A screen opened on top of the tabs.
 #[derive(Clone, Copy, PartialEq)]
 pub enum Page {
-    Produit(usize),
+    Product(usize),
     Confirmation,
-    Commandes,
-    Favoris,
+    Orders,
+    Favourites,
 }
 
 #[derive(Serialize, Deserialize)]
-struct Commande {
-    numero: u32,
-    articles: u32,
+struct Order {
+    number: u32,
+    items: u32,
     total: u32,
 }
 
-/// Ce qui reste enregistré. Le mot de passe n'en fait jamais partie.
+/// What is stored. The password is never part of it.
 #[derive(Serialize, Deserialize)]
-struct Donnees {
-    utilisateur: Option<String>,
-    /// Numéro du produit et quantité.
-    panier: Vec<(usize, u32)>,
-    commandes: Vec<Commande>,
+struct Saved {
+    user: Option<String>,
+    /// Product number and quantity.
+    cart: Vec<(usize, u32)>,
+    orders: Vec<Order>,
     notifications: bool,
     #[serde(default)]
-    favoris: Vec<usize>,
+    favourites: Vec<usize>,
 }
 
-pub struct Boutique {
-    donnees: Donnees,
-    identifiant: String,
-    mot_de_passe: String,
-    erreur: Option<&'static str>,
-    onglet: Onglet,
+pub struct Shop {
+    saved: Saved,
+    name: String,
+    password: String,
+    error: Option<&'static str>,
+    section: Section,
     page: Option<Page>,
-    /// Quantité choisie sur la fiche du produit.
-    quantite: u32,
-    recherche: String,
-    rayon: Option<Rayon>,
+    /// Quantity chosen on the product page.
+    quantity: u32,
+    search: String,
+    aisle: Option<Aisle>,
 }
 
 #[derive(Clone)]
 pub enum Msg {
-    Identifiant(String),
-    MotDePasse(String),
-    SeConnecter,
-    SeDeconnecter,
-    Aller(Onglet),
-    Rechercher(String),
-    Filtrer(Option<Rayon>),
-    Ouvrir(Page),
-    Fermer,
-    Quantite(u32),
-    AjouterQuantite(usize),
-    Favori(usize),
-    Ajouter(usize),
-    Enlever(usize),
-    Commander,
+    Name(String),
+    Password(String),
+    SignIn,
+    SignOut,
+    GoTo(Section),
+    Search(String),
+    Filter(Option<Aisle>),
+    Open(Page),
+    Close,
+    Quantity(u32),
+    AddQuantity(usize),
+    Favourite(usize),
+    Add(usize),
+    Remove(usize),
+    PlaceOrder,
     Notifications,
 }
 
-impl Default for Boutique {
+impl Default for Shop {
     fn default() -> Self {
-        Boutique {
-            donnees: Donnees {
-                utilisateur: None,
-                panier: Vec::new(),
-                commandes: Vec::new(),
+        Shop {
+            saved: Saved {
+                user: None,
+                cart: Vec::new(),
+                orders: Vec::new(),
                 notifications: true,
-                favoris: Vec::new(),
+                favourites: Vec::new(),
             },
-            identifiant: String::new(),
-            mot_de_passe: String::new(),
-            erreur: None,
-            onglet: Onglet::Accueil,
+            name: String::new(),
+            password: String::new(),
+            error: None,
+            section: Section::Home,
             page: None,
-            quantite: 1,
-            recherche: String::new(),
-            rayon: None,
+            quantity: 1,
+            search: String::new(),
+            aisle: None,
         }
     }
 }
 
-/// 12500 devient « 12 500 FC ».
-fn prix(montant: u32) -> String {
-    let chiffres = montant.to_string();
-    let mut sortie = String::new();
-    for (i, c) in chiffres.chars().enumerate() {
-        if i > 0 && (chiffres.len() - i) % 3 == 0 {
-            sortie.push('\u{a0}');
+/// 12500 becomes "12,500 FC".
+fn price(amount: u32) -> String {
+    let digits = amount.to_string();
+    let mut out = String::new();
+    for (i, c) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i) % 3 == 0 {
+            out.push(',');
         }
-        sortie.push(c);
+        out.push(c);
     }
-    sortie + "\u{a0}FC"
+    out + "\u{a0}FC"
 }
 
-fn pluriel(n: u32, mot: &str) -> String {
-    format!("{n} {mot}{}", if n > 1 { "s" } else { "" })
+fn plural(n: u32, word: &str) -> String {
+    format!("{n} {word}{}", if n > 1 { "s" } else { "" })
 }
 
-impl Boutique {
-    fn articles(&self) -> u32 {
-        self.donnees.panier.iter().map(|(_, n)| n).sum()
+impl Shop {
+    fn items(&self) -> u32 {
+        self.saved.cart.iter().map(|(_, n)| n).sum()
     }
 
-    fn sous_total(&self) -> u32 {
-        self.donnees.panier.iter().map(|(i, n)| PRODUITS[*i].prix * n).sum()
+    fn subtotal(&self) -> u32 {
+        self.saved.cart.iter().map(|(i, n)| PRODUCTS[*i].price * n).sum()
     }
 
-    fn quantite_au_panier(&self, i: usize) -> u32 {
-        self.donnees.panier.iter().find(|(j, _)| *j == i).map_or(0, |(_, n)| *n)
+    fn quantity_in_cart(&self, i: usize) -> u32 {
+        self.saved.cart.iter().find(|(j, _)| *j == i).map_or(0, |(_, n)| *n)
     }
 
-    fn ajouter(&mut self, i: usize, nombre: u32) {
-        match self.donnees.panier.iter_mut().find(|(j, _)| *j == i) {
-            Some((_, n)) => *n = (*n + nombre).min(99),
-            None => self.donnees.panier.push((i, nombre)),
+    fn add(&mut self, i: usize, count: u32) {
+        match self.saved.cart.iter_mut().find(|(j, _)| *j == i) {
+            Some((_, n)) => *n = (*n + count).min(99),
+            None => self.saved.cart.push((i, count)),
         }
     }
 
-    fn onglets(&self) -> [Tab<Msg>; 4] {
-        let onglet = |nom, icone, cible| tab(nom, icone, self.onglet == cible, Msg::Aller(cible));
+    fn tabs(&self) -> [Tab<Msg>; 4] {
+        let section = |name, icon, target| tab(name, icon, self.section == target, Msg::GoTo(target));
         [
-            onglet("Accueil", Icon::Home, Onglet::Accueil),
-            onglet("Catalogue", Icon::Search, Onglet::Catalogue),
-            onglet("Panier", Icon::Cart, Onglet::Panier).badge(self.articles()),
-            onglet("Profil", Icon::Person, Onglet::Profil),
+            section("Home", Icon::Home, Section::Home),
+            section("Catalogue", Icon::Search, Section::Catalogue),
+            section("Cart", Icon::Cart, Section::Cart).badge(self.items()),
+            section("Profile", Icon::Person, Section::Profile),
         ]
     }
 
-    fn vue_connexion(&self) -> Widget<Msg> {
-        let mut corps = vec![
-            text("Connexion").style(Style::Title),
-            text_field("Identifiant", &self.identifiant)
-                .placeholder("Ton prénom")
-                .on_input(Msg::Identifiant),
-            text_field("Mot de passe", &self.mot_de_passe)
+    fn sign_in_page(&self) -> Widget<Msg> {
+        let mut body = vec![
+            text("Sign in").style(Style::Title),
+            text_field("Name", &self.name)
+                .placeholder("Your first name")
+                .on_input(Msg::Name),
+            text_field("Password", &self.password)
                 .password()
-                .placeholder("4 caractères ou plus")
-                .on_input(Msg::MotDePasse)
-                .on_submit(Msg::SeConnecter),
+                .placeholder("4 characters or more")
+                .on_input(Msg::Password)
+                .on_submit(Msg::SignIn),
         ];
-        if let Some(erreur) = self.erreur {
-            corps.push(text(erreur).style(Style::Error));
+        if let Some(error) = self.error {
+            body.push(text(error).style(Style::Error));
         }
-        corps.push(button("Se connecter").primary().on_click(Msg::SeConnecter));
-        corps.push(
-            text("Démonstration : choisis un faux mot de passe.").style(Style::Caption).center(),
+        body.push(button("Sign in").primary().on_click(Msg::SignIn));
+        body.push(
+            text("Demo: choose a fake password.").style(Style::Caption).center(),
         );
-        screen("Wenze", corps)
-            .subtitle("Le marché frais, dans ta poche.")
-            .cover(dessins::cagette())
+        screen("Wenze", body)
+            .subtitle("The fresh market, in your pocket.")
+            .cover(art::crate_of_food())
     }
 
-    fn vue_accueil(&self, nom: &str) -> Widget<Msg> {
-        let mut petits_prix: Vec<usize> = (0..PRODUITS.len()).collect();
-        petits_prix.sort_by_key(|i| PRODUITS[*i].prix);
-        screen(format!("Bonjour, {nom}"), [
+    fn home_page(&self, name: &str) -> Widget<Msg> {
+        let mut cheapest: Vec<usize> = (0..PRODUCTS.len()).collect();
+        cheapest.sort_by_key(|i| PRODUCTS[*i].price);
+        screen(format!("Hello, {name}"), [
             card([row([
                 column([
-                    text("Le plein de fruits").style(Style::Title),
-                    text("Mangues, ananas, avocats et bananes.").style(Style::Caption),
-                    button("Voir les fruits").on_click(Msg::Filtrer(Some(Rayon::Fruits))),
+                    text("Fresh fruit").style(Style::Title),
+                    text("Mangoes, pineapples, avocados and bananas.").style(Style::Caption),
+                    button("See the fruit").on_click(Msg::Filter(Some(Aisle::Fruit))),
                 ]),
-                picture(dessins::ananas()).size(118),
+                picture(art::pineapple()).size(118),
             ])])
             .primary(),
-            text("Populaires").style(Style::Heading),
-            grid((0..4).map(vignette).collect::<Vec<_>>()),
-            text("Petits prix").style(Style::Heading),
-            list(petits_prix.into_iter().take(3).map(ligne).collect::<Vec<_>>()),
+            text("Popular").style(Style::Heading),
+            grid((0..4).map(tile).collect::<Vec<_>>()),
+            text("Low prices").style(Style::Heading),
+            list(cheapest.into_iter().take(3).map(line).collect::<Vec<_>>()),
         ])
-        .subtitle("On cuisine quoi aujourd'hui ?")
-        .tabs(self.onglets())
+        .subtitle("What are we cooking today?")
+        .tabs(self.tabs())
     }
 
-    fn vue_catalogue(&self) -> Widget<Msg> {
-        let cherche = self.recherche.trim().to_lowercase();
-        let trouves: Vec<usize> = (0..PRODUITS.len())
-            .filter(|i| PRODUITS[*i].nom.to_lowercase().contains(&cherche))
-            .filter(|i| self.rayon.is_none_or(|r| r == PRODUITS[*i].rayon))
+    fn catalogue_page(&self) -> Widget<Msg> {
+        let wanted = self.search.trim().to_lowercase();
+        let found: Vec<usize> = (0..PRODUCTS.len())
+            .filter(|i| PRODUCTS[*i].name.to_lowercase().contains(&wanted))
+            .filter(|i| self.aisle.is_none_or(|r| r == PRODUCTS[*i].aisle))
             .collect();
-        let filtre = |nom, rayon| chip(nom, self.rayon == rayon, Msg::Filtrer(rayon));
-        let mut corps = vec![
-            text_field("", &self.recherche)
+        let filter = |name, aisle| chip(name, self.aisle == aisle, Msg::Filter(aisle));
+        let mut body = vec![
+            text_field("", &self.search)
                 .icon(Icon::Search)
-                .placeholder("Rechercher un produit")
-                .on_input(Msg::Rechercher),
+                .placeholder("Search for a product")
+                .on_input(Msg::Search),
             chips([
-                filtre("Tout", None),
-                filtre(Rayon::Fruits.nom(), Some(Rayon::Fruits)),
-                filtre(Rayon::Legumes.nom(), Some(Rayon::Legumes)),
-                filtre(Rayon::Frais.nom(), Some(Rayon::Frais)),
+                filter("All", None),
+                filter(Aisle::Fruit.name(), Some(Aisle::Fruit)),
+                filter(Aisle::Vegetables.name(), Some(Aisle::Vegetables)),
+                filter(Aisle::Fresh.name(), Some(Aisle::Fresh)),
             ]),
         ];
-        if trouves.is_empty() {
-            corps.push(text("Aucun produit trouvé").style(Style::Heading));
-            corps.push(text("Essaie un autre mot ou choisis « Tout »."));
+        if found.is_empty() {
+            body.push(text("No product found").style(Style::Heading));
+            body.push(text("Try another word or choose All."));
         } else {
-            corps.push(text(pluriel(trouves.len() as u32, "produit")).style(Style::Caption));
-            corps.push(grid(trouves.into_iter().map(vignette).collect::<Vec<_>>()));
+            body.push(text(plural(found.len() as u32, "product")).style(Style::Caption));
+            body.push(grid(found.into_iter().map(tile).collect::<Vec<_>>()));
         }
-        screen("Catalogue", corps).tabs(self.onglets())
+        screen("Catalogue", body).tabs(self.tabs())
     }
 
-    fn vue_produit(&self, i: usize) -> Widget<Msg> {
-        let p = &PRODUITS[i];
-        let favori = self.donnees.favoris.contains(&i);
-        let (icone, action) = if favori {
-            (Icon::Favorite, "Retirer des favoris")
+    fn product_page(&self, i: usize) -> Widget<Msg> {
+        let p = &PRODUCTS[i];
+        let favourite = self.saved.favourites.contains(&i);
+        let (icon, label) = if favourite {
+            (Icon::Favorite, "Remove from favourites")
         } else {
-            (Icon::FavoriteOutline, "Ajouter aux favoris")
+            (Icon::FavoriteOutline, "Add to favourites")
         };
-        let mut corps = vec![
-            picture((p.dessin)()).background(Color(p.fond)).height(270),
+        let mut body = vec![
+            picture((p.art)()).background(Color(p.background)).height(270),
             row([
-                column([text(prix(p.prix)).style(Style::Title), text(p.unite).style(Style::Caption)]),
-                tag(p.rayon.nom()),
+                column([text(price(p.price)).style(Style::Title), text(p.unit).style(Style::Caption)]),
+                tag(p.aisle.name()),
             ]),
             text(p.description),
         ];
-        let deja = self.quantite_au_panier(i);
-        if deja > 0 {
-            corps.push(divider());
-            corps.push(pair("Dans ton panier", deja));
+        let already = self.quantity_in_cart(i);
+        if already > 0 {
+            body.push(divider());
+            body.push(pair("In your cart", already));
         }
-        let mut quantite = stepper(self.quantite);
-        if self.quantite > 1 {
-            quantite = quantite.on_less(Msg::Quantite(self.quantite - 1));
+        let mut quantity = stepper(self.quantity);
+        if self.quantity > 1 {
+            quantity = quantity.on_less(Msg::Quantity(self.quantity - 1));
         }
-        if self.quantite < 20 {
-            quantite = quantite.on_more(Msg::Quantite(self.quantite + 1));
+        if self.quantity < 20 {
+            quantity = quantity.on_more(Msg::Quantity(self.quantity + 1));
         }
-        screen(p.nom, corps)
-            .on_back(Msg::Fermer)
-            .action(icone, action, Msg::Favori(i))
+        screen(p.name, body)
+            .on_back(Msg::Close)
+            .action(icon, label, Msg::Favourite(i))
             .footer([row([
-                quantite,
-                button(format!("Ajouter {}", prix(p.prix * self.quantite)))
+                quantity,
+                button(format!("Add {}", price(p.price * self.quantity)))
                     .primary()
-                    .on_click(Msg::AjouterQuantite(i)),
+                    .on_click(Msg::AddQuantity(i)),
             ])])
     }
 
-    fn vue_panier(&self) -> Widget<Msg> {
-        if self.donnees.panier.is_empty() {
-            return screen("Panier", [
-                picture(dessins::cagette()).height(200),
-                text("Ton panier est vide").style(Style::Heading).center(),
-                text("Ajoute des produits et retrouve-les ici.").center(),
-                button("Voir le catalogue").primary().on_click(Msg::Filtrer(None)),
+    fn cart_page(&self) -> Widget<Msg> {
+        if self.saved.cart.is_empty() {
+            return screen("Cart", [
+                picture(art::crate_of_food()).height(200),
+                text("Your cart is empty").style(Style::Heading).center(),
+                text("Add products and find them here.").center(),
+                button("See the catalogue").primary().on_click(Msg::Filter(None)),
             ])
-            .tabs(self.onglets());
+            .tabs(self.tabs());
         }
-        let mut corps: Vec<_> = self
-            .donnees
-            .panier
+        let mut body: Vec<_> = self
+            .saved
+            .cart
             .iter()
             .map(|&(i, n)| {
-                let p = &PRODUITS[i];
+                let p = &PRODUCTS[i];
                 card([row([
-                    picture((p.dessin)()).background(Color(p.fond)).size(68),
+                    picture((p.art)()).background(Color(p.background)).size(68),
                     column([
-                        text(p.nom).style(Style::Heading),
-                        text(prix(p.prix * n)).style(Style::Caption),
+                        text(p.name).style(Style::Heading),
+                        text(price(p.price * n)).style(Style::Caption),
                     ]),
-                    stepper(n).on_less(Msg::Enlever(i)).on_more(Msg::Ajouter(i)),
+                    stepper(n).on_less(Msg::Remove(i)).on_more(Msg::Add(i)),
                 ])])
             })
             .collect();
-        corps.push(card([
-            pair("Sous-total", prix(self.sous_total())),
-            pair("Livraison", prix(LIVRAISON)),
+        body.push(card([
+            pair("Subtotal", price(self.subtotal())),
+            pair("Delivery", price(DELIVERY)),
             divider(),
-            pair("Total", prix(self.sous_total() + LIVRAISON)).strong(),
+            pair("Total", price(self.subtotal() + DELIVERY)).strong(),
         ]));
-        corps.push(text("Démonstration : aucun paiement.").style(Style::Caption).center());
-        screen("Panier", corps)
-            .subtitle(pluriel(self.articles(), "article"))
-            .footer([button("Commander").primary().on_click(Msg::Commander)])
-            .tabs(self.onglets())
+        body.push(text("Demo: no payment.").style(Style::Caption).center());
+        screen("Cart", body)
+            .subtitle(plural(self.items(), "item"))
+            .footer([button("Place the order").primary().on_click(Msg::PlaceOrder)])
+            .tabs(self.tabs())
     }
 
-    fn vue_confirmation(&self) -> Widget<Msg> {
-        let mut corps = vec![
-            picture(dessins::valide()).height(190),
-            text("Merci pour ta commande").style(Style::Title).center(),
+    fn confirmation_page(&self) -> Widget<Msg> {
+        let mut body = vec![
+            picture(art::success()).height(190),
+            text("Thank you for your order").style(Style::Title).center(),
         ];
-        if let Some(c) = self.donnees.commandes.last() {
-            corps.push(card([
-                pair("Commande", format!("n° {}", c.numero)),
-                pair("Articles", c.articles),
+        if let Some(c) = self.saved.orders.last() {
+            body.push(card([
+                pair("Order", format!("no. {}", c.number)),
+                pair("Items", c.items),
                 divider(),
-                pair("Total", prix(c.total)).strong(),
+                pair("Total", price(c.total)).strong(),
             ]));
         }
-        corps.push(text("Démonstration : rien ne sera livré ni payé.").style(Style::Caption).center());
-        screen("C'est noté", corps).on_back(Msg::Fermer).footer([
-            button("Voir mes commandes").primary().on_click(Msg::Ouvrir(Page::Commandes)),
+        body.push(text("Demo: nothing will be delivered or paid.").style(Style::Caption).center());
+        screen("All set", body).on_back(Msg::Close).footer([
+            button("See my orders").primary().on_click(Msg::Open(Page::Orders)),
         ])
     }
 
-    fn vue_commandes(&self) -> Widget<Msg> {
-        let corps: Vec<_> = if self.donnees.commandes.is_empty() {
-            vec![text("Tu n'as pas encore passé de commande.")]
+    fn orders_page(&self) -> Widget<Msg> {
+        let body: Vec<_> = if self.saved.orders.is_empty() {
+            vec![text("You have not placed an order yet.")]
         } else {
-            let carte = |c: &Commande| {
+            let order_card = |c: &Order| {
                 card([
                     row([
-                        text(format!("Commande n° {}", c.numero)).style(Style::Heading),
-                        tag("En préparation"),
+                        text(format!("Order no. {}", c.number)).style(Style::Heading),
+                        tag("Being prepared"),
                     ]),
-                    pair(pluriel(c.articles, "article"), prix(c.total)),
+                    pair(plural(c.items, "item"), price(c.total)),
                 ])
             };
-            self.donnees.commandes.iter().rev().map(carte).collect()
+            self.saved.orders.iter().rev().map(order_card).collect()
         };
-        screen("Mes commandes", corps).on_back(Msg::Fermer)
+        screen("My orders", body).on_back(Msg::Close)
     }
 
-    fn vue_favoris(&self) -> Widget<Msg> {
-        let corps = if self.donnees.favoris.is_empty() {
-            text("Touche le cœur sur un produit pour le garder ici.")
+    fn favourites_page(&self) -> Widget<Msg> {
+        let body = if self.saved.favourites.is_empty() {
+            text("Tap the heart on a product to keep it here.")
         } else {
-            grid(self.donnees.favoris.iter().copied().map(vignette).collect::<Vec<_>>())
+            grid(self.saved.favourites.iter().copied().map(tile).collect::<Vec<_>>())
         };
-        screen("Mes favoris", [corps]).on_back(Msg::Fermer)
+        screen("My favourites", [body]).on_back(Msg::Close)
     }
 
-    fn vue_profil(&self, nom: &str) -> Widget<Msg> {
-        screen("Profil", [
+    fn profile_page(&self, name: &str) -> Widget<Msg> {
+        screen("Profile", [
             card([row([
-                avatar(nom),
+                avatar(name),
                 column([
-                    text(nom).style(Style::Heading),
-                    text("Compte de démonstration").style(Style::Caption),
+                    text(name).style(Style::Heading),
+                    text("Demo account").style(Style::Caption),
                 ]),
             ])]),
-            menu_item(Icon::Receipt, "Mes commandes", self.donnees.commandes.len())
-                .on_click(Msg::Ouvrir(Page::Commandes)),
-            menu_item(Icon::Favorite, "Mes favoris", self.donnees.favoris.len())
-                .on_click(Msg::Ouvrir(Page::Favoris)),
-            switch("Notifications", self.donnees.notifications).on_toggle(Msg::Notifications),
-            button("Se déconnecter").on_click(Msg::SeDeconnecter),
+            menu_item(Icon::Receipt, "My orders", self.saved.orders.len())
+                .on_click(Msg::Open(Page::Orders)),
+            menu_item(Icon::Favorite, "My favourites", self.saved.favourites.len())
+                .on_click(Msg::Open(Page::Favourites)),
+            switch("Notifications", self.saved.notifications).on_toggle(Msg::Notifications),
+            button("Sign out").on_click(Msg::SignOut),
         ])
-        .tabs(self.onglets())
+        .tabs(self.tabs())
     }
 }
 
-fn vignette(i: usize) -> Widget<Msg> {
-    let p = &PRODUITS[i];
+fn tile(i: usize) -> Widget<Msg> {
+    let p = &PRODUCTS[i];
     card([
-        picture((p.dessin)()).background(Color(p.fond)).height(128),
-        text(p.nom).style(Style::Heading),
-        text(format!("{}, {}", prix(p.prix), p.unite)).style(Style::Caption),
+        picture((p.art)()).background(Color(p.background)).height(128),
+        text(p.name).style(Style::Heading),
+        text(format!("{}, {}", price(p.price), p.unit)).style(Style::Caption),
     ])
-    .on_click(Msg::Ouvrir(Page::Produit(i)))
+    .on_click(Msg::Open(Page::Product(i)))
 }
 
-fn ligne(i: usize) -> Widget<Msg> {
-    let p = &PRODUITS[i];
+fn line(i: usize) -> Widget<Msg> {
+    let p = &PRODUCTS[i];
     card([row([
-        picture((p.dessin)()).background(Color(p.fond)).size(60),
-        column([text(p.nom).style(Style::Heading), text(p.unite).style(Style::Caption)]),
-        tag(prix(p.prix)),
+        picture((p.art)()).background(Color(p.background)).size(60),
+        column([text(p.name).style(Style::Heading), text(p.unit).style(Style::Caption)]),
+        tag(price(p.price)),
     ])])
-    .on_click(Msg::Ouvrir(Page::Produit(i)))
+    .on_click(Msg::Open(Page::Product(i)))
 }
 
-impl App for Boutique {
+impl App for Shop {
     type Msg = Msg;
 
     fn update(&mut self, msg: Msg, _: &mut Ctx<Msg>) {
         match msg {
-            Msg::Identifiant(texte) => self.identifiant = texte,
-            Msg::MotDePasse(texte) => self.mot_de_passe = texte,
-            Msg::SeConnecter => {
-                let nom = self.identifiant.trim().to_string();
-                self.erreur = if nom.is_empty() {
-                    Some("Écris ton identifiant.")
-                } else if self.mot_de_passe.chars().count() < 4 {
-                    Some("Le mot de passe doit avoir au moins 4 caractères.")
+            Msg::Name(text) => self.name = text,
+            Msg::Password(text) => self.password = text,
+            Msg::SignIn => {
+                let name = self.name.trim().to_string();
+                self.error = if name.is_empty() {
+                    Some("Write your name.")
+                } else if self.password.chars().count() < 4 {
+                    Some("The password needs at least 4 characters.")
                 } else {
                     None
                 };
-                if self.erreur.is_none() {
-                    // Plus tard, c'est ici qu'on interrogera le serveur.
-                    self.donnees.utilisateur = Some(nom);
-                    self.mot_de_passe.clear();
-                    self.onglet = Onglet::Accueil;
+                if self.error.is_none() {
+                    // Later, this is where the server will be asked.
+                    self.saved.user = Some(name);
+                    self.password.clear();
+                    self.section = Section::Home;
                 }
             }
-            Msg::Filtrer(rayon) => {
-                self.rayon = rayon;
-                self.onglet = Onglet::Catalogue;
+            Msg::Filter(aisle) => {
+                self.aisle = aisle;
+                self.section = Section::Catalogue;
             }
-            Msg::SeDeconnecter => *self = Boutique::default(),
-            Msg::Aller(onglet) => self.onglet = onglet,
-            Msg::Rechercher(texte) => self.recherche = texte,
-            Msg::Ouvrir(page) => {
+            Msg::SignOut => *self = Shop::default(),
+            Msg::GoTo(section) => self.section = section,
+            Msg::Search(text) => self.search = text,
+            Msg::Open(page) => {
                 self.page = Some(page);
-                self.quantite = 1;
+                self.quantity = 1;
             }
-            Msg::Fermer => self.page = None,
-            Msg::Quantite(n) => self.quantite = n,
-            Msg::AjouterQuantite(i) => {
-                self.ajouter(i, self.quantite);
-                self.quantite = 1;
+            Msg::Close => self.page = None,
+            Msg::Quantity(n) => self.quantity = n,
+            Msg::AddQuantity(i) => {
+                self.add(i, self.quantity);
+                self.quantity = 1;
             }
-            Msg::Favori(i) => {
-                if self.donnees.favoris.contains(&i) {
-                    self.donnees.favoris.retain(|j| *j != i);
+            Msg::Favourite(i) => {
+                if self.saved.favourites.contains(&i) {
+                    self.saved.favourites.retain(|j| *j != i);
                 } else {
-                    self.donnees.favoris.push(i);
+                    self.saved.favourites.push(i);
                 }
             }
-            Msg::Ajouter(i) => self.ajouter(i, 1),
-            Msg::Enlever(i) => {
-                if let Some((_, n)) = self.donnees.panier.iter_mut().find(|(j, _)| *j == i) {
+            Msg::Add(i) => self.add(i, 1),
+            Msg::Remove(i) => {
+                if let Some((_, n)) = self.saved.cart.iter_mut().find(|(j, _)| *j == i) {
                     *n -= 1;
                 }
-                self.donnees.panier.retain(|(_, n)| *n > 0);
+                self.saved.cart.retain(|(_, n)| *n > 0);
             }
-            Msg::Commander => {
-                if self.donnees.panier.is_empty() {
+            Msg::PlaceOrder => {
+                if self.saved.cart.is_empty() {
                     return;
                 }
-                let commande = Commande {
-                    numero: self.donnees.commandes.len() as u32 + 1,
-                    articles: self.articles(),
-                    total: self.sous_total() + LIVRAISON,
+                let order = Order {
+                    number: self.saved.orders.len() as u32 + 1,
+                    items: self.items(),
+                    total: self.subtotal() + DELIVERY,
                 };
-                self.donnees.commandes.push(commande);
-                self.donnees.panier.clear();
-                self.onglet = Onglet::Accueil;
+                self.saved.orders.push(order);
+                self.saved.cart.clear();
+                self.section = Section::Home;
                 self.page = Some(Page::Confirmation);
             }
-            Msg::Notifications => self.donnees.notifications = !self.donnees.notifications,
+            Msg::Notifications => self.saved.notifications = !self.saved.notifications,
         }
     }
 
     fn view(&self) -> Widget<Msg> {
-        let Some(nom) = &self.donnees.utilisateur else {
-            return self.vue_connexion();
+        let Some(name) = &self.saved.user else {
+            return self.sign_in_page();
         };
         match self.page {
-            Some(Page::Produit(i)) => return self.vue_produit(i),
-            Some(Page::Confirmation) => return self.vue_confirmation(),
-            Some(Page::Commandes) => return self.vue_commandes(),
-            Some(Page::Favoris) => return self.vue_favoris(),
+            Some(Page::Product(i)) => return self.product_page(i),
+            Some(Page::Confirmation) => return self.confirmation_page(),
+            Some(Page::Orders) => return self.orders_page(),
+            Some(Page::Favourites) => return self.favourites_page(),
             None => {}
         }
-        match self.onglet {
-            Onglet::Accueil => self.vue_accueil(nom),
-            Onglet::Catalogue => self.vue_catalogue(),
-            Onglet::Panier => self.vue_panier(),
-            Onglet::Profil => self.vue_profil(nom),
+        match self.section {
+            Section::Home => self.home_page(name),
+            Section::Catalogue => self.catalogue_page(),
+            Section::Cart => self.cart_page(),
+            Section::Profile => self.profile_page(name),
         }
     }
 
     fn save(&self) -> Option<String> {
-        serde_json::to_string(&self.donnees).ok()
+        serde_json::to_string(&self.saved).ok()
     }
 
     fn load(&mut self, saved: &str) {
-        if let Ok(mut donnees) = serde_json::from_str::<Donnees>(saved) {
-            donnees.panier.retain(|(i, n)| *i < PRODUITS.len() && (1..=99).contains(n));
-            donnees.favoris.retain(|i| *i < PRODUITS.len());
-            self.donnees = donnees;
+        if let Ok(mut saved) = serde_json::from_str::<Saved>(saved) {
+            saved.cart.retain(|(i, n)| *i < PRODUCTS.len() && (1..=99).contains(n));
+            saved.favourites.retain(|i| *i < PRODUCTS.len());
+            self.saved = saved;
         }
     }
 
@@ -547,66 +547,66 @@ impl App for Boutique {
     }
 }
 
-export_app!(Boutique);
+export_app!(Shop);
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn connectee() -> Boutique {
-        let mut app = Boutique::default();
-        app.update(Msg::Identifiant("Awa".into()), &mut Ctx::default());
-        app.update(Msg::MotDePasse("demo1234".into()), &mut Ctx::default());
-        app.update(Msg::SeConnecter, &mut Ctx::default());
+    fn signed_in() -> Shop {
+        let mut app = Shop::default();
+        app.update(Msg::Name("Awa".into()), &mut Ctx::default());
+        app.update(Msg::Password("demo1234".into()), &mut Ctx::default());
+        app.update(Msg::SignIn, &mut Ctx::default());
         app
     }
 
     #[test]
-    fn refuse_une_connexion_incomplete() {
-        let mut app = Boutique::default();
-        app.update(Msg::SeConnecter, &mut Ctx::default());
-        assert!(app.erreur.is_some());
-        app.update(Msg::Identifiant("Awa".into()), &mut Ctx::default());
-        app.update(Msg::MotDePasse("abc".into()), &mut Ctx::default());
-        app.update(Msg::SeConnecter, &mut Ctx::default());
-        assert!(app.donnees.utilisateur.is_none());
+    fn refuses_an_incomplete_sign_in() {
+        let mut app = Shop::default();
+        app.update(Msg::SignIn, &mut Ctx::default());
+        assert!(app.error.is_some());
+        app.update(Msg::Name("Awa".into()), &mut Ctx::default());
+        app.update(Msg::Password("abc".into()), &mut Ctx::default());
+        app.update(Msg::SignIn, &mut Ctx::default());
+        assert!(app.saved.user.is_none());
     }
 
     #[test]
-    fn commande_et_garde_sans_mot_de_passe() {
-        let mut app = connectee();
-        app.update(Msg::Ajouter(0), &mut Ctx::default());
-        app.update(Msg::Ajouter(0), &mut Ctx::default());
-        app.update(Msg::Ajouter(6), &mut Ctx::default());
-        app.update(Msg::Enlever(0), &mut Ctx::default());
-        assert_eq!(app.sous_total(), 10500);
-        app.update(Msg::Commander, &mut Ctx::default());
-        assert_eq!(app.donnees.commandes[0].articles, 2);
-        assert_eq!(app.donnees.commandes[0].total, 12500);
-        assert!(app.donnees.panier.is_empty());
+    fn orders_and_stores_no_password() {
+        let mut app = signed_in();
+        app.update(Msg::Add(0), &mut Ctx::default());
+        app.update(Msg::Add(0), &mut Ctx::default());
+        app.update(Msg::Add(6), &mut Ctx::default());
+        app.update(Msg::Remove(0), &mut Ctx::default());
+        assert_eq!(app.subtotal(), 10500);
+        app.update(Msg::PlaceOrder, &mut Ctx::default());
+        assert_eq!(app.saved.orders[0].items, 2);
+        assert_eq!(app.saved.orders[0].total, 12500);
+        assert!(app.saved.cart.is_empty());
         assert!(!app.save().unwrap().contains("demo1234"));
-        app.update(Msg::SeDeconnecter, &mut Ctx::default());
-        assert!(app.donnees.utilisateur.is_none());
+        app.update(Msg::SignOut, &mut Ctx::default());
+        assert!(app.saved.user.is_none());
     }
 
     #[test]
-    fn garde_les_favoris_et_les_anciennes_donnees() {
-        let mut app = connectee();
-        app.update(Msg::Favori(2), &mut Ctx::default());
-        app.update(Msg::Ouvrir(Page::Produit(2)), &mut Ctx::default());
-        app.update(Msg::Quantite(3), &mut Ctx::default());
-        app.update(Msg::AjouterQuantite(2), &mut Ctx::default());
-        assert_eq!(app.quantite_au_panier(2), 3);
-        let mut neuve = Boutique::default();
-        neuve.load(&app.save().unwrap());
-        assert_eq!(neuve.donnees.favoris, [2]);
-        neuve.load(r#"{"utilisateur":"Awa","panier":[],"commandes":[],"notifications":true}"#);
-        assert!(neuve.donnees.favoris.is_empty());
+    fn keeps_favourites_and_reads_old_data() {
+        let mut app = signed_in();
+        app.update(Msg::Favourite(2), &mut Ctx::default());
+        app.update(Msg::Open(Page::Product(2)), &mut Ctx::default());
+        app.update(Msg::Quantity(3), &mut Ctx::default());
+        app.update(Msg::AddQuantity(2), &mut Ctx::default());
+        assert_eq!(app.quantity_in_cart(2), 3);
+        let mut again = Shop::default();
+        again.load(&app.save().unwrap());
+        assert_eq!(again.saved.favourites, [2]);
+        again.load(r#"{"user":"Awa","cart":[],"orders":[],"notifications":true}"#);
+        assert!(again.saved.favourites.is_empty());
     }
 
     #[test]
-    fn ecrit_les_prix() {
-        assert_eq!(prix(800), "800\u{a0}FC");
-        assert_eq!(prix(1234500), "1\u{a0}234\u{a0}500\u{a0}FC");
+    fn writes_prices() {
+        assert_eq!(price(800), "800\u{a0}FC");
+        assert_eq!(price(1234500), "1,234,500\u{a0}FC");
     }
 }

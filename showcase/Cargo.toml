@@ -1,5 +1,5 @@
 [package]
-name = "vitrine"
+name = "showcase"
 version = "0.1.0"
 edition = "2021"
 
@@ -10,7 +10,7 @@ crate-type = ["cdylib", "rlib"]
 p-rust = { git = "https://github.com/Yagiz243/p-rust" }
 
 [package.metadata.p-rust]
-nom = "Vitrine"
-id = "framework.rust.vitrine"
-couleur = "#2F5D50"
-description = "Tous les composants pour un réseau social : fil, stories, vidéos, messages."
+name = "Showcase"
+id = "dev.prust.showcase"
+color = "#2F5D50"
+description = "Every component for a social feed: posts, stories, videos, messages."

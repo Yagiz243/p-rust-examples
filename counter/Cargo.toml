@@ -1,5 +1,5 @@
 [package]
-name = "compteur"
+name = "counter"
 version = "0.1.0"
 edition = "2021"
 
@@ -10,7 +10,7 @@ crate-type = ["cdylib", "rlib"]
 p-rust = { git = "https://github.com/Yagiz243/p-rust" }
 
 [package.metadata.p-rust]
-nom = "Compteur"
-id = "framework.rust.compteur"
-couleur = "#FFC91F"
-description = "Un compteur tout simple."
+name = "Counter"
+id = "dev.prust.counter"
+color = "#FFC91F"
+description = "A very simple counter."

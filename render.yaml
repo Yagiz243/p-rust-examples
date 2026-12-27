@@ -1,4 +1,4 @@
-# Héberge Palabre sur Render, avec sa base de données. Les deux formules sont gratuites.
+# Hosts the chat on Render, with its database. Both plans are free.
 databases:
   - name: palabre-donnees
     plan: free

@@ -1,211 +1,211 @@
-//! Carnet : une vraie connexion et des notes gardées sur un serveur.
-use carnet_types::{Note, NouvelleNote};
-use comptes_types::{Identifiants, Session};
+//! Notebook: a real sign-in, and notes kept on a server.
+use notes_types::{Note, NewNote};
+use accounts_types::{Credentials, Session};
 use p_rust::http::{Error, Request, Response};
 use p_rust::*;
 
-/// Adresse du serveur. Pour un vrai serveur : `CARNET_SERVEUR=https://… p-rust build android`.
-const SERVEUR: &str = match option_env!("CARNET_SERVEUR") {
-    Some(adresse) => adresse,
-    // L'émulateur Android voit l'ordinateur à l'adresse 10.0.2.2.
+/// Address of the server. For a real one: `NOTES_SERVER=https://… p-rust build android`.
+const SERVER: &str = match option_env!("NOTES_SERVER") {
+    Some(address) => address,
+    // The Android emulator sees the computer at 10.0.2.2.
     None if cfg!(target_os = "android") => "http://10.0.2.2:3000",
     None => "http://localhost:3000",
 };
 
 #[derive(Default)]
-pub struct Carnet {
+pub struct Notebook {
     session: Option<Session>,
-    nom: String,
-    mot_de_passe: String,
+    name: String,
+    password: String,
     notes: Vec<Note>,
-    saisie: String,
-    attente: bool,
-    erreur: Option<String>,
+    draft: String,
+    waiting: bool,
+    error: Option<String>,
 }
 
 #[derive(Clone)]
 pub enum Msg {
-    Nom(String),
-    MotDePasse(String),
-    SeConnecter,
-    CreerCompte,
-    Connecte(Result<Session, Error>),
-    SeDeconnecter,
-    Actualiser,
+    Name(String),
+    Password(String),
+    SignIn,
+    SignUp,
+    SignedIn(Result<Session, Error>),
+    SignOut,
+    Refresh,
     Notes(Result<Vec<Note>, Error>),
-    Saisir(String),
-    Ajouter,
-    Ajoutee(Result<Note, Error>),
-    Supprimer(i64),
-    Supprimee(i64, Result<String, Error>),
-    Ignorer,
+    Write(String),
+    Add,
+    Added(Result<Note, Error>),
+    Delete(i64),
+    Deleted(i64, Result<String, Error>),
+    Ignore,
 }
 
-impl Carnet {
-    fn identifier(&mut self, chemin: &str, ctx: &mut Ctx<Msg>) {
-        if self.attente {
+impl Notebook {
+    fn enter(&mut self, path: &str, ctx: &mut Ctx<Msg>) {
+        if self.waiting {
             return;
         }
-        self.attente = true;
-        self.erreur = None;
-        let identifiants = Identifiants {
-            nom: self.nom.trim().to_string(),
-            mot_de_passe: self.mot_de_passe.clone(),
+        self.waiting = true;
+        self.error = None;
+        let credentials = Credentials {
+            name: self.name.trim().to_string(),
+            password: self.password.clone(),
         };
-        ctx.send(Request::post(format!("{SERVEUR}{chemin}")).json(&identifiants), |r| {
-            Msg::Connecte(r.json())
+        ctx.send(Request::post(format!("{SERVER}{path}")).json(&credentials), |r| {
+            Msg::SignedIn(r.json())
         });
     }
 
-    fn charger(&mut self, ctx: &mut Ctx<Msg>) {
+    fn load_notes(&mut self, ctx: &mut Ctx<Msg>) {
         if let Some(session) = &self.session {
-            self.attente = true;
-            let requete = Request::get(format!("{SERVEUR}/notes")).bearer(&session.jeton);
-            ctx.send(requete, |r| Msg::Notes(r.json()));
+            self.waiting = true;
+            let request = Request::get(format!("{SERVER}/notes")).bearer(&session.token);
+            ctx.send(request, |r| Msg::Notes(r.json()));
         }
     }
 
-    fn echec(&mut self, erreur: Error) {
-        self.erreur = Some(match erreur {
-            Error::Unreachable => "Serveur injoignable. Vérifie ta connexion.".into(),
-            // Le jeton n'est plus valable : retour à la connexion.
+    fn fail(&mut self, error: Error) {
+        self.error = Some(match error {
+            Error::Unreachable => "Server unreachable. Check your connection.".into(),
+            // The token is no longer valid: back to the sign-in page.
             Error::Status(401, _) if self.session.is_some() => {
-                *self = Carnet::default();
-                "Ta session est terminée. Reconnecte-toi.".into()
+                *self = Notebook::default();
+                "Your session has ended. Sign in again.".into()
             }
-            Error::Status(500.., _) | Error::Invalid(_) => "Le serveur a eu un problème.".into(),
+            Error::Status(500.., _) | Error::Invalid(_) => "The server had a problem.".into(),
             Error::Status(_, message) => message,
         });
     }
 
-    fn vue_connexion(&self) -> Widget<Msg> {
-        let mut corps = vec![
-            text("Connecte-toi, ou crée un compte avec le même formulaire."),
-            text_field("Nom", &self.nom).placeholder("Ton nom").on_input(Msg::Nom),
-            text_field("Mot de passe", &self.mot_de_passe)
+    fn sign_in_page(&self) -> Widget<Msg> {
+        let mut body = vec![
+            text("Sign in, or create an account with the same form."),
+            text_field("Name", &self.name).placeholder("Your name").on_input(Msg::Name),
+            text_field("Password", &self.password)
                 .password()
-                .placeholder("8 caractères ou plus")
-                .on_input(Msg::MotDePasse)
-                .on_submit(Msg::SeConnecter),
+                .placeholder("8 characters or more")
+                .on_input(Msg::Password)
+                .on_submit(Msg::SignIn),
         ];
-        corps.extend(self.erreur.as_ref().map(|e| text(e).style(Style::Error)));
-        if self.attente {
-            corps.push(loading());
+        body.extend(self.error.as_ref().map(|e| text(e).style(Style::Error)));
+        if self.waiting {
+            body.push(loading());
         } else {
-            corps.push(button("Se connecter").primary().on_click(Msg::SeConnecter));
-            corps.push(button("Créer un compte").on_click(Msg::CreerCompte));
+            body.push(button("Sign in").primary().on_click(Msg::SignIn));
+            body.push(button("Create an account").on_click(Msg::SignUp));
         }
-        screen("Carnet", corps).subtitle("Tes notes, gardées sur le serveur.")
+        screen("Notebook", body).subtitle("Your notes, kept on the server.")
     }
 
-    fn vue_notes(&self, session: &Session) -> Widget<Msg> {
-        let mut ajouter = button("Ajouter").primary();
-        if !self.saisie.trim().is_empty() && !self.attente {
-            ajouter = ajouter.on_click(Msg::Ajouter);
+    fn notes_page(&self, session: &Session) -> Widget<Msg> {
+        let mut add = button("Add").primary();
+        if !self.draft.trim().is_empty() && !self.waiting {
+            add = add.on_click(Msg::Add);
         }
-        let mut corps = vec![
-            text_field("Nouvelle note", &self.saisie)
-                .on_input(Msg::Saisir)
-                .on_submit(Msg::Ajouter),
-            ajouter,
+        let mut body = vec![
+            text_field("New note", &self.draft)
+                .on_input(Msg::Write)
+                .on_submit(Msg::Add),
+            add,
         ];
-        corps.extend(self.erreur.as_ref().map(|e| text(e).style(Style::Error)));
-        if self.attente {
-            corps.push(loading());
+        body.extend(self.error.as_ref().map(|e| text(e).style(Style::Error)));
+        if self.waiting {
+            body.push(loading());
         } else if self.notes.is_empty() {
-            corps.push(text("Aucune note pour le moment.").center());
+            body.push(text("No notes yet.").center());
         }
-        corps.extend(self.notes.iter().map(|note| {
-            card([text(&note.texte), button("Supprimer").on_click(Msg::Supprimer(note.id))])
+        body.extend(self.notes.iter().map(|note| {
+            card([text(&note.text), button("Delete").on_click(Msg::Delete(note.id))])
         }));
-        corps.push(button("Actualiser").on_click(Msg::Actualiser));
-        screen("Mes notes", corps)
-            .subtitle(format!("Compte : {}", session.nom))
-            .action(Icon::Logout, "Se déconnecter", Msg::SeDeconnecter)
+        body.push(button("Refresh").on_click(Msg::Refresh));
+        screen("My notes", body)
+            .subtitle(format!("Account: {}", session.name))
+            .action(Icon::Logout, "Sign out", Msg::SignOut)
     }
 }
 
-impl App for Carnet {
+impl App for Notebook {
     type Msg = Msg;
 
     fn start(&mut self, ctx: &mut Ctx<Msg>) {
-        self.charger(ctx);
+        self.load_notes(ctx);
     }
 
     fn update(&mut self, msg: Msg, ctx: &mut Ctx<Msg>) {
         match msg {
-            Msg::Nom(texte) => self.nom = texte,
-            Msg::MotDePasse(texte) => self.mot_de_passe = texte,
-            Msg::SeConnecter => self.identifier("/connexion", ctx),
-            Msg::CreerCompte => self.identifier("/inscription", ctx),
-            Msg::Connecte(resultat) => {
-                self.attente = false;
-                match resultat {
+            Msg::Name(text) => self.name = text,
+            Msg::Password(text) => self.password = text,
+            Msg::SignIn => self.enter("/sign-in", ctx),
+            Msg::SignUp => self.enter("/sign-up", ctx),
+            Msg::SignedIn(result) => {
+                self.waiting = false;
+                match result {
                     Ok(session) => {
-                        *self = Carnet { session: Some(session), ..Carnet::default() };
-                        self.charger(ctx);
+                        *self = Notebook { session: Some(session), ..Notebook::default() };
+                        self.load_notes(ctx);
                     }
-                    Err(e) => self.echec(e),
+                    Err(e) => self.fail(e),
                 }
             }
-            Msg::SeDeconnecter => {
+            Msg::SignOut => {
                 if let Some(session) = &self.session {
-                    let requete = Request::post(format!("{SERVEUR}/deconnexion")).bearer(&session.jeton);
-                    ctx.send(requete, |_| Msg::Ignorer);
+                    let request = Request::post(format!("{SERVER}/sign-out")).bearer(&session.token);
+                    ctx.send(request, |_| Msg::Ignore);
                 }
-                *self = Carnet::default();
+                *self = Notebook::default();
             }
-            Msg::Actualiser => {
-                self.erreur = None;
-                self.charger(ctx);
+            Msg::Refresh => {
+                self.error = None;
+                self.load_notes(ctx);
             }
-            Msg::Notes(resultat) => {
-                self.attente = false;
-                match resultat {
+            Msg::Notes(result) => {
+                self.waiting = false;
+                match result {
                     Ok(notes) => self.notes = notes,
-                    Err(e) => self.echec(e),
+                    Err(e) => self.fail(e),
                 }
             }
-            Msg::Saisir(texte) => self.saisie = texte,
-            Msg::Ajouter => {
-                let texte = self.saisie.trim().to_string();
-                if let (Some(session), false, false) = (&self.session, texte.is_empty(), self.attente) {
-                    let requete = Request::post(format!("{SERVEUR}/notes"))
-                        .bearer(&session.jeton)
-                        .json(&NouvelleNote { texte });
-                    ctx.send(requete, |r| Msg::Ajoutee(r.json()));
-                    self.attente = true;
-                    self.erreur = None;
+            Msg::Write(text) => self.draft = text,
+            Msg::Add => {
+                let text = self.draft.trim().to_string();
+                if let (Some(session), false, false) = (&self.session, text.is_empty(), self.waiting) {
+                    let request = Request::post(format!("{SERVER}/notes"))
+                        .bearer(&session.token)
+                        .json(&NewNote { text });
+                    ctx.send(request, |r| Msg::Added(r.json()));
+                    self.waiting = true;
+                    self.error = None;
                 }
             }
-            Msg::Ajoutee(resultat) => {
-                self.attente = false;
-                match resultat {
+            Msg::Added(result) => {
+                self.waiting = false;
+                match result {
                     Ok(note) => {
                         self.notes.insert(0, note);
-                        self.saisie.clear();
+                        self.draft.clear();
                     }
-                    Err(e) => self.echec(e),
+                    Err(e) => self.fail(e),
                 }
             }
-            Msg::Supprimer(id) => {
+            Msg::Delete(id) => {
                 if let Some(session) = &self.session {
-                    let requete = Request::delete(format!("{SERVEUR}/notes/{id}")).bearer(&session.jeton);
-                    ctx.send(requete, move |r: Response| Msg::Supprimee(id, r.text()));
+                    let request = Request::delete(format!("{SERVER}/notes/{id}")).bearer(&session.token);
+                    ctx.send(request, move |r: Response| Msg::Deleted(id, r.text()));
                 }
             }
-            Msg::Supprimee(id, resultat) => match resultat {
+            Msg::Deleted(id, result) => match result {
                 Ok(_) => self.notes.retain(|n| n.id != id),
-                Err(e) => self.echec(e),
+                Err(e) => self.fail(e),
             },
-            Msg::Ignorer => {}
+            Msg::Ignore => {}
         }
     }
 
     fn view(&self) -> Widget<Msg> {
         match &self.session {
-            Some(session) => self.vue_notes(session),
-            None => self.vue_connexion(),
+            Some(session) => self.notes_page(session),
+            None => self.sign_in_page(),
         }
     }
 
@@ -239,29 +239,29 @@ impl App for Carnet {
     }
 }
 
-export_app!(Carnet);
+export_app!(Notebook);
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
-    fn se_connecte_puis_perd_sa_session() {
-        let (mut app, mut ctx) = (Carnet::default(), Ctx::default());
-        app.update(Msg::Nom("Awa".into()), &mut ctx);
-        app.update(Msg::MotDePasse("motdepasse".into()), &mut ctx);
-        app.update(Msg::SeConnecter, &mut ctx);
-        let (requete, msg) = ctx.answer(Response::new(200, r#"{"nom":"Awa","jeton":"abc"}"#));
-        assert!(requete.url.ends_with("/connexion"));
+    fn signs_in_then_loses_the_session() {
+        let (mut app, mut ctx) = (Notebook::default(), Ctx::default());
+        app.update(Msg::Name("Awa".into()), &mut ctx);
+        app.update(Msg::Password("longpassword".into()), &mut ctx);
+        app.update(Msg::SignIn, &mut ctx);
+        let (request, msg) = ctx.answer(Response::new(200, r#"{"name":"Awa","token":"abc"}"#));
+        assert!(request.url.ends_with("/sign-in"));
         app.update(msg, &mut ctx);
-        assert!(app.mot_de_passe.is_empty());
-        let (requete, msg) = ctx.answer(Response::new(200, r#"[{"id":1,"texte":"Pain"}]"#));
-        assert_eq!(requete.headers[0].1, "Bearer abc");
+        assert!(app.password.is_empty());
+        let (request, msg) = ctx.answer(Response::new(200, r#"[{"id":1,"text":"Bread"}]"#));
+        assert_eq!(request.headers[0].1, "Bearer abc");
         app.update(msg, &mut ctx);
         assert_eq!(app.notes.len(), 1);
-        app.update(Msg::Actualiser, &mut ctx);
+        app.update(Msg::Refresh, &mut ctx);
         let (_, msg) = ctx.answer(Response::new(401, ""));
         app.update(msg, &mut ctx);
-        assert!(app.session.is_none() && app.erreur.is_some());
+        assert!(app.session.is_none() && app.error.is_some());
     }
 }

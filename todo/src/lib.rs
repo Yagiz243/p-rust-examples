@@ -1,291 +1,237 @@
-use serde::{Deserialize, Serialize};
 use p_rust::*;
+use serde::{Deserialize, Serialize};
 
-#[derive(Clone, Serialize, Deserialize)]
-struct Tache {
-    id: u32,
-    titre: String,
-    note: String,
-    faite: bool,
-}
-
-/// L'écran affiché : la navigation est un simple état.
-#[derive(Clone, Copy)]
-enum Ecran {
-    Liste,
-    Detail(u32),
-    Apparence,
-}
-
-#[derive(Clone, Copy, PartialEq, Debug, Serialize, Deserialize)]
-pub enum Ambiance {
-    Soleil,
-    Ocean,
-    Corail,
-    Foret,
-}
-
-/// Ce qui reste enregistré sur le téléphone.
 #[derive(Serialize, Deserialize)]
-struct Donnees {
-    taches: Vec<Tache>,
-    prochain_id: u32,
-    ambiance: Ambiance,
+struct Task {
+    id: u32,
+    title: String,
+    done: bool,
 }
 
-pub struct Taches {
-    donnees: Donnees,
-    saisie: String,
-    ecran: Ecran,
+#[derive(Clone, Copy, PartialEq)]
+enum Filter {
+    All,
+    Active,
+    Done,
+}
+
+struct Todo {
+    tasks: Vec<Task>,
+    draft: String,
+    next_id: u32,
+    filter: Filter,
+    open: Option<u32>,
+    asking: bool,
+}
+
+impl Default for Todo {
+    fn default() -> Self {
+        Todo {
+            tasks: vec![
+                Task { id: 1, title: "Install Rust".into(), done: true },
+                Task { id: 2, title: "Write my first app".into(), done: false },
+            ],
+            draft: String::new(),
+            next_id: 3,
+            filter: Filter::All,
+            open: None,
+            asking: false,
+        }
+    }
 }
 
 #[derive(Clone)]
-pub enum Msg {
-    Saisir(String),
-    Ajouter,
-    Cocher(u32),
-    Ouvrir(u32),
-    ChangerTitre(String),
-    ChangerNote(String),
-    Supprimer(u32),
-    ReglerApparence,
-    ChoisirAmbiance(Ambiance),
-    Retour,
+enum Msg {
+    Toggle(u32),
+    Write(String),
+    Add,
+    Show(Filter),
+    Open(u32),
+    Rename(String),
+    Back,
+    AskDelete,
+    KeepIt,
+    Delete(u32),
 }
 
-impl Default for Taches {
-    fn default() -> Self {
-        let mut app = Taches {
-            donnees: Donnees { taches: Vec::new(), prochain_id: 0, ambiance: Ambiance::Soleil },
-            saisie: String::new(),
-            ecran: Ecran::Liste,
-        };
-        app.creer("Faire marcher le compteur");
-        app.creer("Essayer la liste de tâches");
-        app.donnees.taches[0].faite = true;
-        app
-    }
-}
-
-impl Taches {
-    fn creer(&mut self, titre: &str) {
-        self.donnees.taches.push(Tache {
-            id: self.donnees.prochain_id,
-            titre: titre.to_string(),
-            note: String::new(),
-            faite: false,
-        });
-        self.donnees.prochain_id += 1;
-    }
-
-    fn ouverte(&mut self) -> Option<&mut Tache> {
-        match self.ecran {
-            Ecran::Detail(id) => self.donnees.taches.iter_mut().find(|t| t.id == id),
-            _ => None,
-        }
-    }
-
-    fn vue_liste(&self) -> Widget<Msg> {
-        let taches = &self.donnees.taches;
-        let reste = taches.iter().filter(|t| !t.faite).count();
-        let resume = match (taches.len(), reste) {
-            (0, _) => "Aucune tâche. Écris la première.".to_string(),
-            (_, 0) => "Tout est fait.".to_string(),
-            (_, n) => format!("{n} à faire"),
-        };
-        let mut ajouter = button("Ajouter").primary();
-        if !self.saisie.trim().is_empty() {
-            ajouter = ajouter.on_click(Msg::Ajouter);
-        }
-        let lignes: Vec<_> = taches
-            .iter()
-            .map(|t| {
-                let titre = if t.titre.trim().is_empty() { "Sans titre" } else { &t.titre };
-                item(titre, t.faite)
-                    .on_toggle(Msg::Cocher(t.id))
-                    .on_click(Msg::Ouvrir(t.id))
-            })
-            .collect();
-        screen("Mes tâches", [
-            text(resume),
-            text_field("Nouvelle tâche", &self.saisie)
-                .on_input(Msg::Saisir)
-                .on_submit(Msg::Ajouter),
-            ajouter,
-            list(lignes),
-            button("Apparence").on_click(Msg::ReglerApparence),
-        ])
-    }
-
-    fn vue_apparence(&self) -> Widget<Msg> {
-        let choix = [
-            ("Soleil", Ambiance::Soleil),
-            ("Océan", Ambiance::Ocean),
-            ("Corail", Ambiance::Corail),
-            ("Forêt", Ambiance::Foret),
-        ];
-        let lignes: Vec<_> = choix
-            .into_iter()
-            .map(|(nom, ambiance)| {
-                item(nom, self.donnees.ambiance == ambiance)
-                    .on_toggle(Msg::ChoisirAmbiance(ambiance))
-                    .on_click(Msg::ChoisirAmbiance(ambiance))
-            })
-            .collect();
-        screen("Apparence", [list(lignes)]).on_back(Msg::Retour)
-    }
-
-    fn vue_detail(&self, t: &Tache) -> Widget<Msg> {
-        screen("Détail", [
-            text_field("Titre", &t.titre).on_input(Msg::ChangerTitre),
-            text_field("Note", &t.note).multiline().on_input(Msg::ChangerNote),
-            button(if t.faite { "Marquer à faire" } else { "Marquer comme faite" })
-                .primary()
-                .on_click(Msg::Cocher(t.id)),
-            button("Supprimer").on_click(Msg::Supprimer(t.id)),
-        ])
-        .on_back(Msg::Retour)
-    }
-}
-
-impl App for Taches {
+impl App for Todo {
     type Msg = Msg;
 
-    fn update(&mut self, msg: Msg, _: &mut Ctx<Msg>) {
+    fn update(&mut self, msg: Msg, _ctx: &mut Ctx<Msg>) {
         match msg {
-            Msg::Saisir(texte) => self.saisie = texte,
-            Msg::Ajouter => {
-                let titre = std::mem::take(&mut self.saisie);
-                if !titre.trim().is_empty() {
-                    self.creer(titre.trim());
+            Msg::Toggle(id) => {
+                if let Some(task) = self.tasks.iter_mut().find(|task| task.id == id) {
+                    task.done = !task.done;
                 }
             }
-            Msg::Cocher(id) => {
-                if let Some(t) = self.donnees.taches.iter_mut().find(|t| t.id == id) {
-                    t.faite = !t.faite;
+            Msg::Write(text) => self.draft = text,
+            Msg::Add => {
+                let title = self.draft.trim().to_string();
+                if !title.is_empty() {
+                    self.tasks.push(Task { id: self.next_id, title, done: false });
+                    self.next_id += 1;
+                    self.draft.clear();
                 }
             }
-            Msg::Ouvrir(id) => self.ecran = Ecran::Detail(id),
-            Msg::ChangerTitre(texte) => {
-                if let Some(t) = self.ouverte() {
-                    t.titre = texte;
+            Msg::Show(filter) => self.filter = filter,
+            Msg::Open(id) => self.open = Some(id),
+            Msg::Rename(title) => {
+                if let Some(task) = self.tasks.iter_mut().find(|task| Some(task.id) == self.open) {
+                    task.title = title;
                 }
             }
-            Msg::ChangerNote(texte) => {
-                if let Some(t) = self.ouverte() {
-                    t.note = texte;
-                }
+            Msg::Back => self.open = None,
+            Msg::AskDelete => self.asking = true,
+            Msg::KeepIt => self.asking = false,
+            Msg::Delete(id) => {
+                self.tasks.retain(|task| task.id != id);
+                self.asking = false;
+                self.open = None;
             }
-            Msg::Supprimer(id) => {
-                self.donnees.taches.retain(|t| t.id != id);
-                self.ecran = Ecran::Liste;
-            }
-            Msg::ReglerApparence => self.ecran = Ecran::Apparence,
-            Msg::ChoisirAmbiance(ambiance) => self.donnees.ambiance = ambiance,
-            Msg::Retour => self.ecran = Ecran::Liste,
         }
     }
 
     fn view(&self) -> Widget<Msg> {
-        match self.ecran {
-            Ecran::Apparence => self.vue_apparence(),
-            Ecran::Detail(id) => match self.donnees.taches.iter().find(|t| t.id == id) {
-                Some(t) => self.vue_detail(t),
-                None => self.vue_liste(),
-            },
-            Ecran::Liste => self.vue_liste(),
+        match self.tasks.iter().find(|task| Some(task.id) == self.open) {
+            Some(task) => self.task_page(task),
+            None => self.list_page(),
         }
     }
 
     fn save(&self) -> Option<String> {
-        serde_json::to_string(&self.donnees).ok()
+        serde_json::to_string(&self.tasks).ok()
     }
 
     fn load(&mut self, saved: &str) {
-        if let Ok(donnees) = serde_json::from_str(saved) {
-            self.donnees = donnees;
+        if let Ok(tasks) = serde_json::from_str::<Vec<Task>>(saved) {
+            self.next_id = tasks.iter().map(|task| task.id + 1).max().unwrap_or(1);
+            self.tasks = tasks;
         }
     }
 
     fn theme(&self) -> Theme {
-        // fond, surface, texte, bouton, texte du bouton
-        let palette = |c: [u32; 5]| Palette {
-            background: Color(c[0]),
-            surface: Color(c[1]),
-            text: Color(c[2]),
-            accent: Color(c[3]),
-            on_accent: Color(c[4]),
+        Theme {
+            light: Palette {
+                background: Color(0xeaf4ee),
+                surface: Color(0xffffff),
+                text: Color(0x10261b),
+                accent: Color(0x176b43),
+                on_accent: Color(0xffffff),
+            },
+            dark: Palette {
+                background: Color(0x0c1711),
+                surface: Color(0x15241b),
+                text: Color(0xeef7f1),
+                accent: Color(0x7fd6a4),
+                on_accent: Color(0x0b2516),
+            },
+            radius: 16,
+            font: Font::Sans,
+        }
+    }
+
+    fn look(&self) -> Look {
+        Look { pill: true, ..Default::default() }
+    }
+}
+
+impl Todo {
+    fn list_page(&self) -> Widget<Msg> {
+        let rows: Vec<_> = self
+            .tasks
+            .iter()
+            .filter(|task| match self.filter {
+                Filter::All => true,
+                Filter::Active => !task.done,
+                Filter::Done => task.done,
+            })
+            .map(|task| {
+                item(&task.title, task.done)
+                    .on_toggle(Msg::Toggle(task.id))
+                    .on_click(Msg::Open(task.id))
+            })
+            .collect();
+
+        let left = self.tasks.iter().filter(|task| !task.done).count();
+        let summary = match left {
+            0 => "Nothing left to do".to_string(),
+            1 => "1 task left".to_string(),
+            n => format!("{n} tasks left"),
         };
-        match self.donnees.ambiance {
-            Ambiance::Soleil => Theme::default(),
-            Ambiance::Ocean => Theme {
-                light: palette([0x8fd6ee, 0xffffff, 0x06283d, 0x06407a, 0xffffff]),
-                dark: palette([0x06283d, 0x041b2a, 0xeef8fc, 0x8fd6ee, 0x06283d]),
-                radius: 14,
-                font: Font::Sans,
-            },
-            Ambiance::Corail => Theme {
-                light: palette([0xff9a80, 0xfff6f3, 0x2b1015, 0x7a1030, 0xffffff]),
-                dark: palette([0x35121c, 0x220a11, 0xfff1ed, 0xff9a80, 0x2b1015]),
-                radius: 30,
-                font: Font::Serif,
-            },
-            Ambiance::Foret => Theme {
-                light: palette([0x9bd48b, 0xffffff, 0x10291a, 0x14532d, 0xffffff]),
-                dark: palette([0x10291a, 0x0a1c11, 0xf0f8ee, 0x9bd48b, 0x10291a]),
-                radius: 6,
-                font: Font::Sans,
-            },
+
+        let filters = [("All", Filter::All), ("Active", Filter::Active), ("Done", Filter::Done)]
+            .map(|(name, filter)| chip(name, self.filter == filter, Msg::Show(filter)));
+
+        let tasks = if rows.is_empty() {
+            text("No task here.").style(Style::Caption)
+        } else {
+            list(rows)
+        };
+
+        screen("To do", [
+            text_field("New task", &self.draft)
+                .on_input(Msg::Write)
+                .on_submit(Msg::Add),
+            button("Add").primary().on_click(Msg::Add),
+            chips(filters),
+            tasks,
+        ])
+        .subtitle(summary)
+    }
+
+    fn task_page(&self, task: &Task) -> Widget<Msg> {
+        let page = screen("Task", [
+            text_field("Title", &task.title).on_input(Msg::Rename),
+            button(if task.done { "Mark as not done" } else { "Mark as done" })
+                .primary()
+                .on_click(Msg::Toggle(task.id)),
+            button("Delete").on_click(Msg::AskDelete),
+        ])
+        .on_back(Msg::Back);
+
+        if self.asking {
+            page.dialog(dialog(
+                "Delete this task?",
+                "You cannot undo this.",
+                ("Delete", Msg::Delete(task.id)),
+                ("Keep it", Msg::KeepIt),
+            ))
+        } else {
+            page
         }
     }
 }
 
-export_app!(Taches);
+export_app!(Todo);
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
-    fn ajoute_ouvre_et_supprime() {
-        let mut app = Taches::default();
-        app.update(Msg::Saisir("  ".into()), &mut Ctx::default());
-        app.update(Msg::Ajouter, &mut Ctx::default());
-        assert_eq!(app.donnees.taches.len(), 2);
-        app.update(Msg::Saisir("Acheter du pain".into()), &mut Ctx::default());
-        app.update(Msg::Ajouter, &mut Ctx::default());
-        assert_eq!(app.donnees.taches[2].titre, "Acheter du pain");
-        assert!(app.saisie.is_empty());
-        app.update(Msg::Ouvrir(2), &mut Ctx::default());
-        app.update(Msg::ChangerNote("Deux baguettes".into()), &mut Ctx::default());
-        assert_eq!(app.donnees.taches[2].note, "Deux baguettes");
-        app.update(Msg::Supprimer(2), &mut Ctx::default());
-        assert_eq!(app.donnees.taches.len(), 2);
-        assert!(matches!(app.ecran, Ecran::Liste));
+    fn adds_ticks_and_deletes() {
+        let mut app = Todo::default();
+        let mut ctx = Ctx::default();
+
+        app.update(Msg::Write("Buy bread".into()), &mut ctx);
+        app.update(Msg::Add, &mut ctx);
+        assert_eq!(app.tasks[2].title, "Buy bread");
+
+        app.update(Msg::Toggle(3), &mut ctx);
+        assert!(app.tasks[2].done);
+
+        app.update(Msg::Delete(3), &mut ctx);
+        assert_eq!(app.tasks.len(), 2);
     }
 
     #[test]
-    fn enregistre_et_recharge() {
-        let mut app = Taches::default();
-        app.creer("Été à Kinshasa");
-        app.update(Msg::ChoisirAmbiance(Ambiance::Foret), &mut Ctx::default());
-        let garde = app.save().unwrap();
-        let mut neuve = Taches::default();
-        neuve.load(&garde);
-        assert_eq!(neuve.donnees.taches[2].titre, "Été à Kinshasa");
-        assert_eq!(neuve.donnees.ambiance, Ambiance::Foret);
-        neuve.load("données abîmées");
-        assert_eq!(neuve.donnees.taches.len(), 3);
-    }
+    fn keeps_the_tasks() {
+        let mut app = Todo::default();
+        app.update(Msg::Toggle(2), &mut Ctx::default());
+        let saved = app.save().unwrap();
 
-    #[test]
-    fn la_saisie_passe_par_le_runtime() {
-        let mut rt = Runtime::<Taches>::default();
-        let texte = "Été \"à\" Kinshasa";
-        rt.input_buffer(texte.len()).copy_from_slice(texte.as_bytes());
-        rt.input(0);
-        rt.click(1);
-        assert!(rt.json().contains("Été \\\"à\\\" Kinshasa"));
-        rt.click(0); // identifiant d'une saisie : ignoré comme clic
+        let mut again = Todo::default();
+        again.load(&saved);
+        assert!(again.tasks[1].done);
     }
 }

@@ -1,168 +1,168 @@
-//! Toutes les fonctions du téléphone, une par une.
+//! Every phone feature, one by one.
 use p_rust::device::{Error, Notification, Photo, Position};
 use p_rust::*;
 
 #[derive(Default)]
-pub struct Telephone {
+pub struct Phone {
     photos: Vec<Photo>,
-    /// La photo que l'utilisateur veut supprimer.
-    a_supprimer: Option<Photo>,
+    /// The photo the user wants to delete.
+    to_delete: Option<Photo>,
     position: Option<Position>,
-    recherche: bool,
-    numero: String,
+    searching: bool,
+    number: String,
     message: Option<String>,
 }
 
 #[derive(Clone)]
 pub enum Msg {
-    PrendrePhoto,
-    ChoisirPhoto,
-    PhotoRecue(Result<Photo, Error>),
-    Supprimer(Photo),
-    Confirmer,
-    Annuler,
-    Notifier(u32),
-    Notifie(u32, Result<(), Error>),
-    Localiser,
-    Localise(Result<Position, Error>),
-    VoirCarte,
-    Numero(String),
-    Appeler,
-    EcrireSms,
-    Partager,
-    Copier,
-    Vibrer,
+    TakePhoto,
+    PickPhoto,
+    GotPhoto(Result<Photo, Error>),
+    Delete(Photo),
+    Confirm,
+    Cancel,
+    Notify(u32),
+    Notified(u32, Result<(), Error>),
+    Locate,
+    Located(Result<Position, Error>),
+    OpenMap,
+    Number(String),
+    Call,
+    WriteSms,
+    Share,
+    Copy,
+    Vibrate,
 }
 
-fn expliquer(erreur: Error) -> String {
-    match erreur {
-        Error::Denied => "Autorisation refusée. Tu peux la donner dans les réglages du téléphone.",
-        Error::Cancelled => "Annulé.",
-        Error::Unavailable => "Ce n'est pas possible sur cet appareil pour le moment.",
-        Error::NotDeclared => "Ajoute cette autorisation dans permissions, dans Cargo.toml.",
+fn explain(error: Error) -> String {
+    match error {
+        Error::Denied => "Permission refused. You can give it in the phone settings.",
+        Error::Cancelled => "Cancelled.",
+        Error::Unavailable => "This device cannot do it right now.",
+        Error::NotDeclared => "Add this permission to permissions, in Cargo.toml.",
     }
     .to_string()
 }
 
-impl App for Telephone {
+impl App for Phone {
     type Msg = Msg;
 
     fn update(&mut self, msg: Msg, ctx: &mut Ctx<Msg>) {
         self.message = None;
         match msg {
-            Msg::PrendrePhoto => ctx.take_photo(Msg::PhotoRecue),
-            Msg::ChoisirPhoto => ctx.pick_photo(Msg::PhotoRecue),
-            Msg::PhotoRecue(Ok(photo)) => self.photos.insert(0, photo),
-            Msg::PhotoRecue(Err(e)) => self.message = Some(expliquer(e)),
-            Msg::Supprimer(photo) => self.a_supprimer = Some(photo),
-            Msg::Confirmer => {
-                if let Some(photo) = self.a_supprimer.take() {
+            Msg::TakePhoto => ctx.take_photo(Msg::GotPhoto),
+            Msg::PickPhoto => ctx.pick_photo(Msg::GotPhoto),
+            Msg::GotPhoto(Ok(photo)) => self.photos.insert(0, photo),
+            Msg::GotPhoto(Err(e)) => self.message = Some(explain(e)),
+            Msg::Delete(photo) => self.to_delete = Some(photo),
+            Msg::Confirm => {
+                if let Some(photo) = self.to_delete.take() {
                     ctx.delete_photo(&photo);
                     self.photos.retain(|p| *p != photo);
                 }
             }
-            Msg::Annuler => self.a_supprimer = None,
-            Msg::Notifier(secondes) => {
-                let texte = if secondes == 0 { "Elle vient de partir." } else { "Elle était prévue." };
-                let notification = Notification::new(1, "Bonjour de P-Rust", texte).after_seconds(secondes);
-                ctx.notify(notification, move |r| Msg::Notifie(secondes, r));
+            Msg::Cancel => self.to_delete = None,
+            Msg::Notify(seconds) => {
+                let body = if seconds == 0 { "It was just sent." } else { "It was scheduled." };
+                let notification = Notification::new(1, "Hello from P-Rust", body).after_seconds(seconds);
+                ctx.notify(notification, move |r| Msg::Notified(seconds, r));
             }
-            Msg::Notifie(0, Ok(())) => self.message = Some("Notification envoyée.".into()),
-            Msg::Notifie(n, Ok(())) => {
-                self.message = Some(format!("Notification prévue dans {n} secondes. Tu peux quitter l'application."));
+            Msg::Notified(0, Ok(())) => self.message = Some("Notification sent.".into()),
+            Msg::Notified(n, Ok(())) => {
+                self.message = Some(format!("Notification in {n} seconds. You can leave the app."));
             }
-            Msg::Notifie(_, Err(e)) => self.message = Some(expliquer(e)),
-            Msg::Localiser => {
-                self.recherche = true;
-                ctx.locate(Msg::Localise);
+            Msg::Notified(_, Err(e)) => self.message = Some(explain(e)),
+            Msg::Locate => {
+                self.searching = true;
+                ctx.locate(Msg::Located);
             }
-            Msg::Localise(resultat) => {
-                self.recherche = false;
-                match resultat {
+            Msg::Located(result) => {
+                self.searching = false;
+                match result {
                     Ok(position) => self.position = Some(position),
-                    Err(e) => self.message = Some(expliquer(e)),
+                    Err(e) => self.message = Some(explain(e)),
                 }
             }
-            Msg::VoirCarte => {
+            Msg::OpenMap => {
                 if let Some(p) = self.position {
                     ctx.open(format!("geo:{0},{1}?q={0},{1}", p.latitude, p.longitude));
                 }
             }
-            Msg::Numero(texte) => self.numero = texte,
-            Msg::Appeler => ctx.call(self.numero.trim()),
-            Msg::EcrireSms => ctx.sms(self.numero.trim(), "Bonjour !"),
-            Msg::Partager => ctx.share("Cette application est écrite en Rust, avec P-Rust."),
-            Msg::Copier => {
-                ctx.copy("Texte copié depuis P-Rust");
-                self.message = Some("Texte copié.".into());
+            Msg::Number(number) => self.number = number,
+            Msg::Call => ctx.call(self.number.trim()),
+            Msg::WriteSms => ctx.sms(self.number.trim(), "Hello!"),
+            Msg::Share => ctx.share("This app is written in Rust, with P-Rust."),
+            Msg::Copy => {
+                ctx.copy("Text copied from P-Rust");
+                self.message = Some("Text copied.".into());
             }
-            Msg::Vibrer => ctx.vibrate(),
+            Msg::Vibrate => ctx.vibrate(),
         }
     }
 
     fn view(&self) -> Widget<Msg> {
-        let mut corps = Vec::new();
-        corps.extend(self.message.as_ref().map(|m| card([text(m)]).primary()));
+        let mut body = Vec::new();
+        body.extend(self.message.as_ref().map(|m| card([text(m)]).primary()));
 
-        corps.push(text("Photos").style(Style::Heading));
-        corps.push(row([
-            button("Prendre").primary().on_click(Msg::PrendrePhoto),
-            button("Choisir").on_click(Msg::ChoisirPhoto),
+        body.push(text("Photos").style(Style::Heading));
+        body.push(row([
+            button("Take").primary().on_click(Msg::TakePhoto),
+            button("Choose").on_click(Msg::PickPhoto),
         ]));
-        let vignettes: Vec<_> = self
+        let thumbnails: Vec<_> = self
             .photos
             .iter()
-            .map(|p| card([photo(p).height(130), button("Supprimer").on_click(Msg::Supprimer(p.clone()))]))
+            .map(|p| card([photo(p).height(130), button("Delete").on_click(Msg::Delete(p.clone()))]))
             .collect();
-        corps.push(grid(vignettes));
+        body.push(grid(thumbnails));
 
-        corps.push(text("Notifications").style(Style::Heading));
-        corps.push(row([
-            button("Maintenant").on_click(Msg::Notifier(0)),
-            button("Dans 10 s").on_click(Msg::Notifier(10)),
+        body.push(text("Notifications").style(Style::Heading));
+        body.push(row([
+            button("Now").on_click(Msg::Notify(0)),
+            button("In 10 s").on_click(Msg::Notify(10)),
         ]));
 
-        corps.push(text("Position").style(Style::Heading));
-        if self.recherche {
-            corps.push(loading());
+        body.push(text("Location").style(Style::Heading));
+        if self.searching {
+            body.push(loading());
         } else {
-            corps.push(button("Où suis-je ?").on_click(Msg::Localiser));
+            body.push(button("Where am I?").on_click(Msg::Locate));
         }
         if let Some(p) = self.position {
-            corps.push(card([
+            body.push(card([
                 pair("Latitude", format!("{:.4}", p.latitude)),
                 pair("Longitude", format!("{:.4}", p.longitude)),
-                pair("Précision", format!("{:.0} m", p.accuracy)),
-                button("Voir sur la carte").on_click(Msg::VoirCarte),
+                pair("Accuracy", format!("{:.0} m", p.accuracy)),
+                button("See on the map").on_click(Msg::OpenMap),
             ]));
         }
 
-        corps.push(text("Contact").style(Style::Heading));
-        corps.push(text_field("Numéro", &self.numero).placeholder("+243…").on_input(Msg::Numero));
-        let (mut appeler, mut sms) = (button("Appeler"), button("SMS"));
-        if !self.numero.trim().is_empty() {
-            appeler = appeler.on_click(Msg::Appeler);
-            sms = sms.on_click(Msg::EcrireSms);
+        body.push(text("Contact").style(Style::Heading));
+        body.push(text_field("Number", &self.number).placeholder("+243…").on_input(Msg::Number));
+        let (mut call, mut sms) = (button("Call"), button("SMS"));
+        if !self.number.trim().is_empty() {
+            call = call.on_click(Msg::Call);
+            sms = sms.on_click(Msg::WriteSms);
         }
-        corps.push(row([appeler, sms]));
+        body.push(row([call, sms]));
 
-        corps.push(text("Autres").style(Style::Heading));
-        corps.push(button("Partager").on_click(Msg::Partager));
-        corps.push(row([
-            button("Copier").on_click(Msg::Copier),
-            button("Vibrer").on_click(Msg::Vibrer),
+        body.push(text("More").style(Style::Heading));
+        body.push(button("Share").on_click(Msg::Share));
+        body.push(row([
+            button("Copy").on_click(Msg::Copy),
+            button("Vibrate").on_click(Msg::Vibrate),
         ]));
 
-        let ecran = screen("Téléphone", corps).subtitle("Ce que P-Rust sait faire.");
-        if self.a_supprimer.is_some() {
-            ecran.dialog(dialog(
-                "Supprimer la photo ?",
-                "Elle sera effacée de cette application.",
-                ("Supprimer", Msg::Confirmer),
-                ("Garder", Msg::Annuler),
+        let page = screen("Phone", body).subtitle("What P-Rust can do.");
+        if self.to_delete.is_some() {
+            page.dialog(dialog(
+                "Delete the photo?",
+                "It will be erased from this app.",
+                ("Delete", Msg::Confirm),
+                ("Keep", Msg::Cancel),
             ))
         } else {
-            ecran
+            page
         }
     }
 
@@ -196,7 +196,7 @@ impl App for Telephone {
     }
 }
 
-export_app!(Telephone);
+export_app!(Phone);
 
 #[cfg(test)]
 mod tests {
@@ -205,33 +205,33 @@ mod tests {
     use p_rust::http::Response;
 
     #[test]
-    fn prend_puis_supprime_une_photo() {
-        let (mut app, mut ctx) = (Telephone::default(), Ctx::default());
-        app.update(Msg::PrendrePhoto, &mut ctx);
-        let (demande, msg) = ctx.answer_device(Response::new(200, r#"{"id":"a"}"#));
-        assert_eq!(demande, Device::TakePhoto);
+    fn takes_then_deletes_a_photo() {
+        let (mut app, mut ctx) = (Phone::default(), Ctx::default());
+        app.update(Msg::TakePhoto, &mut ctx);
+        let (request, msg) = ctx.answer_device(Response::new(200, r#"{"id":"a"}"#));
+        assert_eq!(request, Device::TakePhoto);
         app.update(msg.unwrap(), &mut ctx);
-        app.update(Msg::Supprimer(app.photos[0].clone()), &mut ctx);
-        app.update(Msg::Confirmer, &mut ctx);
+        app.update(Msg::Delete(app.photos[0].clone()), &mut ctx);
+        app.update(Msg::Confirm, &mut ctx);
         assert!(app.photos.is_empty());
         assert!(matches!(ctx.answer_device(Response::new(0, "")).0, Device::DeletePhoto(_)));
     }
 
     #[test]
-    fn explique_un_refus() {
-        let (mut app, mut ctx) = (Telephone::default(), Ctx::default());
-        app.update(Msg::Localiser, &mut ctx);
+    fn explains_a_refusal() {
+        let (mut app, mut ctx) = (Phone::default(), Ctx::default());
+        app.update(Msg::Locate, &mut ctx);
         let (_, msg) = ctx.answer_device(Response::new(403, ""));
         app.update(msg.unwrap(), &mut ctx);
-        assert!(!app.recherche && app.message.unwrap().contains("refusée"));
+        assert!(!app.searching && app.message.unwrap().contains("refused"));
     }
 
     #[test]
-    fn prepare_un_sms() {
-        let (mut app, mut ctx) = (Telephone::default(), Ctx::default());
-        app.update(Msg::Numero("+243 99".into()), &mut ctx);
-        app.update(Msg::EcrireSms, &mut ctx);
-        let (demande, _) = ctx.answer_device(Response::new(0, ""));
-        assert_eq!(demande, Device::Open("sms:%2B243%2099?body=Bonjour%20%21".into()));
+    fn prepares_an_sms() {
+        let (mut app, mut ctx) = (Phone::default(), Ctx::default());
+        app.update(Msg::Number("+243 99".into()), &mut ctx);
+        app.update(Msg::WriteSms, &mut ctx);
+        let (request, _) = ctx.answer_device(Response::new(0, ""));
+        assert_eq!(request, Device::Open("sms:%2B243%2099?body=Hello%21".into()));
     }
 }

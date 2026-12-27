@@ -1,139 +1,139 @@
-//! Un formulaire de réservation : dates, choix, curseur, cases et animations.
+//! A booking form: dates, choices, slider, checkboxes and animations.
 use p_rust::*;
 use serde::{Deserialize, Serialize};
 
-const VILLES: [&str; 6] = ["Kinshasa", "Matadi", "Goma", "Lubumbashi", "Kisangani", "Bukavu"];
+const CITIES: [&str; 6] = ["Kinshasa", "Matadi", "Goma", "Lubumbashi", "Kisangani", "Bukavu"];
 
 #[derive(Default, Serialize, Deserialize)]
 #[serde(default)]
-pub struct Voyage {
-    depart: Option<usize>,
-    arrivee: Option<usize>,
-    /// Comme `2026-12-25`.
-    jour: String,
-    /// Comme `14:30`.
-    heure: String,
-    bagages: f64,
-    retour: bool,
-    jour_retour: String,
-    accepte: bool,
-    envoye: bool,
+pub struct Trip {
+    from: Option<usize>,
+    to: Option<usize>,
+    /// Like `2026-12-25`.
+    day: String,
+    /// Like `14:30`.
+    time: String,
+    luggage: f64,
+    round_trip: bool,
+    return_day: String,
+    accepted: bool,
+    sent: bool,
 }
 
 #[derive(Clone)]
 pub enum Msg {
-    Depart(usize),
-    Arrivee(usize),
-    Jour(String),
-    Heure(String),
-    Bagages(f64),
-    Retour,
-    JourRetour(String),
-    Accepter,
-    Reserver,
-    Recommencer,
+    From(usize),
+    To(usize),
+    Day(String),
+    Time(String),
+    Luggage(f64),
+    RoundTrip,
+    ReturnDay(String),
+    Accept,
+    Book,
+    StartAgain,
 }
 
-impl Voyage {
-    /// Ce qui est rempli, et ce qu'il faut remplir.
-    fn avancement(&self) -> (usize, usize) {
-        let mut champs = vec![
-            self.depart.is_some(),
-            self.arrivee.is_some(),
-            !self.jour.is_empty(),
-            !self.heure.is_empty(),
-            self.accepte,
+impl Trip {
+    /// What is filled in, and what must be.
+    fn progress_made(&self) -> (usize, usize) {
+        let mut fields = vec![
+            self.from.is_some(),
+            self.to.is_some(),
+            !self.day.is_empty(),
+            !self.time.is_empty(),
+            self.accepted,
         ];
-        if self.retour {
-            champs.push(!self.jour_retour.is_empty());
+        if self.round_trip {
+            fields.push(!self.return_day.is_empty());
         }
-        (champs.iter().filter(|rempli| **rempli).count(), champs.len())
+        (fields.iter().filter(|filled| **filled).count(), fields.len())
     }
 
-    fn probleme(&self) -> Option<&'static str> {
-        if self.depart.is_some() && self.depart == self.arrivee {
-            return Some("Choisis deux villes différentes.");
+    fn problem(&self) -> Option<&'static str> {
+        if self.from.is_some() && self.from == self.to {
+            return Some("Choose two different cities.");
         }
-        // Écrites ainsi, les dates se comparent comme du texte.
-        if self.retour && !self.jour_retour.is_empty() && self.jour_retour < self.jour {
-            return Some("Le retour est avant le départ.");
+        // Written this way, dates compare like text.
+        if self.round_trip && !self.return_day.is_empty() && self.return_day < self.day {
+            return Some("The return is before the departure.");
         }
         None
     }
 
-    fn pret(&self) -> bool {
-        let (remplis, total) = self.avancement();
-        remplis == total && self.probleme().is_none()
+    fn ready(&self) -> bool {
+        let (filled, total) = self.progress_made();
+        filled == total && self.problem().is_none()
     }
 
-    fn resume(&self) -> Widget<Msg> {
-        let ville = |i: Option<usize>| i.and_then(|i| VILLES.get(i)).copied().unwrap_or_default();
-        let mut lignes = vec![
-            text("Demande prête").style(Style::Title),
-            pair("Trajet", format!("{} → {}", ville(self.depart), ville(self.arrivee))),
-            pair("Départ", format!("{} à {}", self.jour, self.heure)),
+    fn summary(&self) -> Widget<Msg> {
+        let city = |i: Option<usize>| i.and_then(|i| CITIES.get(i)).copied().unwrap_or_default();
+        let mut lines = vec![
+            text("Request ready").style(Style::Title),
+            pair("Route", format!("{} → {}", city(self.from), city(self.to))),
+            pair("Departure", format!("{} at {}", self.day, self.time)),
         ];
-        if self.retour {
-            lignes.push(pair("Retour", &self.jour_retour));
+        if self.round_trip {
+            lines.push(pair("Return", &self.return_day));
         }
-        lignes.push(pair("Bagages", format!("{} kg", self.bagages)));
-        card(lignes).primary().animate(Animation::Zoom)
+        lines.push(pair("Luggage", format!("{} kg", self.luggage)));
+        card(lines).primary().animate(Animation::Zoom)
     }
 }
 
-impl App for Voyage {
+impl App for Trip {
     type Msg = Msg;
 
     fn update(&mut self, msg: Msg, ctx: &mut Ctx<Msg>) {
         match msg {
-            Msg::Depart(i) => self.depart = Some(i),
-            Msg::Arrivee(i) => self.arrivee = Some(i),
-            Msg::Jour(jour) => self.jour = jour,
-            Msg::Heure(heure) => self.heure = heure,
-            Msg::Bagages(kilos) => self.bagages = kilos,
-            Msg::Retour => self.retour = !self.retour,
-            Msg::JourRetour(jour) => self.jour_retour = jour,
-            Msg::Accepter => self.accepte = !self.accepte,
-            Msg::Reserver if self.pret() => {
-                self.envoye = true;
+            Msg::From(i) => self.from = Some(i),
+            Msg::To(i) => self.to = Some(i),
+            Msg::Day(day) => self.day = day,
+            Msg::Time(time) => self.time = time,
+            Msg::Luggage(kilos) => self.luggage = kilos,
+            Msg::RoundTrip => self.round_trip = !self.round_trip,
+            Msg::ReturnDay(day) => self.return_day = day,
+            Msg::Accept => self.accepted = !self.accepted,
+            Msg::Book if self.ready() => {
+                self.sent = true;
                 ctx.vibrate();
             }
-            Msg::Reserver => {}
-            Msg::Recommencer => *self = Voyage::default(),
+            Msg::Book => {}
+            Msg::StartAgain => *self = Trip::default(),
         }
     }
 
     fn view(&self) -> Widget<Msg> {
-        if self.envoye {
+        if self.sent {
             return screen(
-                "C'est noté",
+                "All set",
                 [
-                    self.resume(),
-                    text("Ceci est une démonstration : aucun billet n'est réservé.").style(Style::Caption),
-                    button("Nouveau voyage").on_click(Msg::Recommencer),
+                    self.summary(),
+                    text("This is a demo: no ticket is booked.").style(Style::Caption),
+                    button("New trip").on_click(Msg::StartAgain),
                 ],
             );
         }
-        let (remplis, total) = self.avancement();
-        let mut reserver = button("Préparer ma demande").primary();
-        if self.pret() {
-            reserver = reserver.on_click(Msg::Reserver);
+        let (filled, total) = self.progress_made();
+        let mut book = button("Prepare my request").primary();
+        if self.ready() {
+            book = book.on_click(Msg::Book);
         }
-        let mut corps = vec![
-            progress(remplis as f64 / total as f64),
-            select("Départ", VILLES, self.depart).placeholder("Choisir une ville").on_select(Msg::Depart),
-            select("Arrivée", VILLES, self.arrivee).placeholder("Choisir une ville").on_select(Msg::Arrivee),
-            date_field("Jour du départ", &self.jour).on_input(Msg::Jour),
-            time_field("Heure du départ", &self.heure).on_input(Msg::Heure),
-            slider("Bagages", self.bagages, 0.0..=40.0).step(5.0).unit("kg").on_change(Msg::Bagages),
-            switch("Aller-retour", self.retour).on_toggle(Msg::Retour),
-            reveal(self.retour, [date_field("Jour du retour", &self.jour_retour).on_input(Msg::JourRetour)]),
-            checkbox("J'accepte les conditions du voyage", self.accepte).on_toggle(Msg::Accepter),
+        let mut body = vec![
+            progress(filled as f64 / total as f64),
+            select("From", CITIES, self.from).placeholder("Choose a city").on_select(Msg::From),
+            select("To", CITIES, self.to).placeholder("Choose a city").on_select(Msg::To),
+            date_field("Departure day", &self.day).on_input(Msg::Day),
+            time_field("Departure time", &self.time).on_input(Msg::Time),
+            slider("Luggage", self.luggage, 0.0..=40.0).step(5.0).unit("kg").on_change(Msg::Luggage),
+            switch("Round trip", self.round_trip).on_toggle(Msg::RoundTrip),
+            reveal(self.round_trip, [date_field("Return day", &self.return_day).on_input(Msg::ReturnDay)]),
+            checkbox("I accept the travel conditions", self.accepted).on_toggle(Msg::Accept),
         ];
-        if let Some(probleme) = self.probleme() {
-            corps.push(text(probleme).style(Style::Error).animate(Animation::Rise));
+        if let Some(problem) = self.problem() {
+            body.push(text(problem).style(Style::Error).animate(Animation::Rise));
         }
-        screen("Voyage", corps).subtitle("Remplis les champs pour partir.").footer([reserver])
+        screen("Trip", body).subtitle("Fill in the fields to leave.").footer([book])
     }
 
     fn save(&self) -> Option<String> {
@@ -166,31 +166,31 @@ impl App for Voyage {
     }
 }
 
-export_app!(Voyage);
+export_app!(Trip);
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn remplir(app: &mut Voyage, messages: impl IntoIterator<Item = Msg>) {
+    fn fill(app: &mut Trip, messages: impl IntoIterator<Item = Msg>) {
         for msg in messages {
             app.update(msg, &mut Ctx::default());
         }
     }
 
     #[test]
-    fn reserve_quand_tout_est_rempli() {
-        let mut app = Voyage::default();
-        remplir(&mut app, [Msg::Depart(0), Msg::Arrivee(1), Msg::Jour("2027-01-05".into()), Msg::Reserver]);
-        assert!(!app.envoye);
-        remplir(&mut app, [Msg::Heure("08:30".into()), Msg::Accepter, Msg::Reserver]);
-        assert!(app.envoye);
+    fn books_when_everything_is_filled() {
+        let mut app = Trip::default();
+        fill(&mut app, [Msg::From(0), Msg::To(1), Msg::Day("2027-01-05".into()), Msg::Book]);
+        assert!(!app.sent);
+        fill(&mut app, [Msg::Time("08:30".into()), Msg::Accept, Msg::Book]);
+        assert!(app.sent);
     }
 
     #[test]
-    fn refuse_un_retour_avant_le_depart() {
-        let mut app = Voyage::default();
-        remplir(&mut app, [Msg::Jour("2027-01-05".into()), Msg::Retour, Msg::JourRetour("2027-01-02".into())]);
-        assert_eq!(app.probleme(), Some("Le retour est avant le départ."));
+    fn refuses_a_return_before_the_departure() {
+        let mut app = Trip::default();
+        fill(&mut app, [Msg::Day("2027-01-05".into()), Msg::RoundTrip, Msg::ReturnDay("2027-01-02".into())]);
+        assert_eq!(app.problem(), Some("The return is before the departure."));
     }
 }

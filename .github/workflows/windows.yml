@@ -51,8 +51,8 @@ jobs:
       - name: Use the apps
         run: |
           pip install --quiet playwright pillow
-          cargo build -p discussion-serveur
-          ./target/debug/discussion-serveur > serveur.log 2>&1 &
+          cargo build -p chat-server
+          ./target/debug/chat-server > serveur.log 2>&1 &
           python -X utf8 tests/windows.py; code=$?; cat serveur.log; exit $code
       - uses: actions/upload-artifact@v5
         if: always()
@@ -92,4 +92,4 @@ jobs:
       - env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
         run: |
           gh release view demo >/dev/null 2>&1 || gh release create demo --prerelease --target "$GITHUB_SHA" --title "Demo apps" --notes "Demo apps built with P-Rust."
-          gh release upload demo Voyage.exe Wenze.exe Palabre.exe --clobber
+          gh release upload demo Trip.exe Wenze.exe Palabre.exe --clobber

@@ -31,20 +31,20 @@ jobs:
       - name: Install the apps in the simulator
         run: |
           p-rust new premiere-app --framework framework/p-rust
-          export VITRINE=http://localhost:3088
+          export SHOWCASE=http://localhost:3088
           for app in showcase counter todo shop phone booking chat/app premiere-app; do
             (cd "$app" && p-rust run ios)
           done
       - name: Xcode project for a real iPhone
         run: |
           cd counter && p-rust build ios
-          cd ../target/p-rust/ios/compteur
+          cd ../target/p-rust/ios/counter
           xcodebuild -quiet -project App.xcodeproj -target App -configuration Release -sdk iphoneos SYMROOT=build OBJROOT=build/obj CODE_SIGNING_ALLOWED=NO build
       - name: Start the chat server and the automatic friend
         run: |
           python3 -m venv /tmp/py && /tmp/py/bin/pip install --quiet websockets pillow
-          cargo build -p discussion-serveur
-          nohup ./target/debug/discussion-serveur > /tmp/serveur.log 2>&1 &
+          cargo build -p chat-server
+          nohup ./target/debug/chat-server > /tmp/serveur.log 2>&1 &
           sleep 2
           nohup /tmp/py/bin/python tests/friend.py > /tmp/ami.log 2>&1 &
       - name: Use the apps in the simulator

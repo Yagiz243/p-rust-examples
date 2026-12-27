@@ -2,18 +2,16 @@
 
 Apps built with [P-Rust](https://github.com/Yagiz243/p-rust), a framework to write one app in Rust and run it on Android, iPhone, the web, Windows, macOS and Linux.
 
-The apps speak French for now.
-
 | Example | What it shows | Try it |
 |---|---|---|
-| [`counter`](counter) | The smallest app | [Web](https://yagiz243.github.io/p-rust-examples/web/counter.html) · [Android](https://github.com/Yagiz243/p-rust-examples/releases/download/demo/compteur.apk) |
-| [`todo`](todo) | A list, a detail page, themes, saved data | [Web](https://yagiz243.github.io/p-rust-examples/web/todo.html) · [Android](https://github.com/Yagiz243/p-rust-examples/releases/download/demo/taches.apk) |
-| [`booking`](booking) | A form: lists, dates, slider, checkboxes | [Web](https://yagiz243.github.io/p-rust-examples/web/booking.html) · [Android](https://github.com/Yagiz243/p-rust-examples/releases/download/demo/formulaire.apk) · [Windows](https://github.com/Yagiz243/p-rust-examples/releases/download/demo/Voyage.exe) |
-| [`phone`](phone) | Photos, notifications, location, sharing | [Web](https://yagiz243.github.io/p-rust-examples/web/phone.html) · [Android](https://github.com/Yagiz243/p-rust-examples/releases/download/demo/telephone.apk) |
-| [`shop`](shop) | A market: catalogue, favourites, cart, orders | [Web](https://yagiz243.github.io/p-rust-examples/web/shop.html) · [Android](https://github.com/Yagiz243/p-rust-examples/releases/download/demo/wenze.apk) · [Windows](https://github.com/Yagiz243/p-rust-examples/releases/download/demo/Wenze.exe) · [Mac](https://github.com/Yagiz243/p-rust-examples/releases/download/demo/Wenze-mac.zip) |
-| [`showcase`](showcase) | A social feed: stories, full-screen videos, calendar, map, messages | [Web](https://yagiz243.github.io/p-rust-examples/web/showcase.html) · [Mac](https://github.com/Yagiz243/p-rust-examples/releases/download/demo/Vitrine-mac.zip) |
+| [`counter`](counter) | The smallest app | [Web](https://yagiz243.github.io/p-rust-examples/web/counter.html) · [Android](https://github.com/Yagiz243/p-rust-examples/releases/download/demo/counter.apk) |
+| [`todo`](todo) | A list, filters, a detail page, saved data | [Web](https://yagiz243.github.io/p-rust-examples/web/todo.html) · [Android](https://github.com/Yagiz243/p-rust-examples/releases/download/demo/todo.apk) |
+| [`booking`](booking) | A form: lists, dates, slider, checkboxes | [Web](https://yagiz243.github.io/p-rust-examples/web/booking.html) · [Android](https://github.com/Yagiz243/p-rust-examples/releases/download/demo/booking.apk) · [Windows](https://github.com/Yagiz243/p-rust-examples/releases/download/demo/Trip.exe) |
+| [`phone`](phone) | Photos, notifications, location, sharing | [Web](https://yagiz243.github.io/p-rust-examples/web/phone.html) · [Android](https://github.com/Yagiz243/p-rust-examples/releases/download/demo/phone.apk) |
+| [`shop`](shop) | A market: catalogue, favourites, cart, orders | [Web](https://yagiz243.github.io/p-rust-examples/web/shop.html) · [Android](https://github.com/Yagiz243/p-rust-examples/releases/download/demo/shop.apk) · [Windows](https://github.com/Yagiz243/p-rust-examples/releases/download/demo/Wenze.exe) · [Mac](https://github.com/Yagiz243/p-rust-examples/releases/download/demo/Wenze-mac.zip) |
+| [`showcase`](showcase) | A social feed: stories, full-screen videos, calendar, map, messages | [Web](https://yagiz243.github.io/p-rust-examples/web/showcase.html) · [Mac](https://github.com/Yagiz243/p-rust-examples/releases/download/demo/Showcase-mac.zip) |
 | [`notes`](notes) | An app and its Rust server, with accounts | On your computer |
-| [`chat`](chat) | A real-time chat and its Rust server | [Android](https://github.com/Yagiz243/p-rust-examples/releases/download/demo/palabre.apk) · [Windows](https://github.com/Yagiz243/p-rust-examples/releases/download/demo/Palabre.exe) |
+| [`chat`](chat) | A real-time chat and its Rust server. This one speaks French | [Android](https://github.com/Yagiz243/p-rust-examples/releases/download/demo/palabre.apk) · [Windows](https://github.com/Yagiz243/p-rust-examples/releases/download/demo/Palabre.exe) |
 
 Products and prices are made up, and nothing is paid or delivered. Do not use a real password.
 
@@ -35,7 +33,7 @@ Replace `web` with `android`, `ios`, `windows`, `mac` or `linux`.
 Start the server from the root of this repository:
 
 ```
-cargo run -p discussion-serveur
+cargo run -p chat-server
 ```
 
 Then open http://localhost:3002 in two browsers. Phone numbers are not checked by SMS: this is a demo, not a public service.

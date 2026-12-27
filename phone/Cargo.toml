@@ -1,5 +1,5 @@
 [package]
-name = "telephone"
+name = "phone"
 version = "0.1.0"
 edition = "2021"
 
@@ -12,8 +12,8 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 
 [package.metadata.p-rust]
-nom = "Téléphone"
-id = "framework.rust.telephone"
-couleur = "#5B2A86"
-description = "Photos, notifications, position et partage avec P-Rust."
-permissions = ["notifications", "position"]
+name = "Phone"
+id = "dev.prust.phone"
+color = "#5B2A86"
+description = "Photos, notifications, location and sharing with P-Rust."
+permissions = ["notifications", "location"]

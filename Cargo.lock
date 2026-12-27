@@ -3,6 +3,26 @@
 version = 4
 
 [[package]]
+name = "accounts"
+version = "0.1.0"
+dependencies = [
+ "accounts-types",
+ "argon2",
+ "axum",
+ "rand 0.8.8",
+ "rusqlite",
+ "sha2 0.10.9",
+ "tokio",
+]
+
+[[package]]
+name = "accounts-types"
+version = "0.1.0"
+dependencies = [
+ "serde",
+]
+
+[[package]]
 name = "aead"
 version = "0.5.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -192,7 +212,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "boutique"
+name = "booking"
 version = "0.1.0"
 dependencies = [
  "p-rust",
@@ -217,38 +237,6 @@ name = "bytes"
 version = "1.12.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "776dfebd015e2d8732c684a2c71003674ccb49457b539b9e82151ba38e96dd7c"
-
-[[package]]
-name = "carnet"
-version = "0.1.0"
-dependencies = [
- "carnet-types",
- "comptes-types",
- "p-rust",
- "serde_json",
-]
-
-[[package]]
-name = "carnet-serveur"
-version = "0.1.0"
-dependencies = [
- "axum",
- "carnet-types",
- "comptes",
- "comptes-types",
- "rusqlite",
- "serde_json",
- "tokio",
- "tower",
- "tower-http",
-]
-
-[[package]]
-name = "carnet-types"
-version = "0.1.0"
-dependencies = [
- "serde",
-]
 
 [[package]]
 name = "cc"
@@ -284,6 +272,46 @@ dependencies = [
 ]
 
 [[package]]
+name = "chat"
+version = "0.2.0"
+dependencies = [
+ "chat-types",
+ "p-rust",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "chat-server"
+version = "0.2.0"
+dependencies = [
+ "aes-gcm",
+ "argon2",
+ "axum",
+ "base64 0.22.1",
+ "chat-types",
+ "futures-util",
+ "hkdf",
+ "p256",
+ "rand 0.8.8",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tokio",
+ "tokio-postgres",
+ "tokio-tungstenite 0.26.2",
+ "tower-http",
+]
+
+[[package]]
+name = "chat-types"
+version = "0.1.0"
+dependencies = [
+ "serde",
+]
+
+[[package]]
 name = "cipher"
 version = "0.4.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -300,33 +328,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0c9ea0ac24bc397ab3c98583a3c9ba74fa56b09a4449bbe172b9b1ddb016027a"
 
 [[package]]
-name = "comptes"
-version = "0.1.0"
-dependencies = [
- "argon2",
- "axum",
- "comptes-types",
- "rand 0.8.8",
- "rusqlite",
- "sha2 0.10.9",
- "tokio",
-]
-
-[[package]]
-name = "comptes-types"
-version = "0.1.0"
-dependencies = [
- "serde",
-]
-
-[[package]]
-name = "compteur"
-version = "0.1.0"
-dependencies = [
- "p-rust",
-]
-
-[[package]]
 name = "const-oid"
 version = "0.9.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -337,6 +338,13 @@ name = "const-oid"
 version = "0.10.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "be95d4a884358a21a199689323c29e9256b4a1b315e22f183d155422041d3a9a"
+
+[[package]]
+name = "counter"
+version = "0.1.0"
+dependencies = [
+ "p-rust",
+]
 
 [[package]]
 name = "cpufeatures"
@@ -448,46 +456,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "discussion"
-version = "0.2.0"
-dependencies = [
- "discussion-types",
- "p-rust",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "discussion-serveur"
-version = "0.2.0"
-dependencies = [
- "aes-gcm",
- "argon2",
- "axum",
- "base64 0.22.1",
- "discussion-types",
- "futures-util",
- "hkdf",
- "p256",
- "rand 0.8.8",
- "reqwest",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "tokio",
- "tokio-postgres",
- "tokio-tungstenite 0.26.2",
- "tower-http",
-]
-
-[[package]]
-name = "discussion-types"
-version = "0.1.0"
-dependencies = [
- "serde",
-]
-
-[[package]]
 name = "displaydoc"
 version = "0.2.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -574,15 +542,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "afa489199eaffb1211795df1c6236ce1ad0d41a6fa45250add73e3b02420f06e"
 dependencies = [
  "percent-encoding",
-]
-
-[[package]]
-name = "formulaire"
-version = "0.1.0"
-dependencies = [
- "p-rust",
- "serde",
- "serde_json",
 ]
 
 [[package]]
@@ -1143,6 +1102,38 @@ dependencies = [
 ]
 
 [[package]]
+name = "notes"
+version = "0.1.0"
+dependencies = [
+ "accounts-types",
+ "notes-types",
+ "p-rust",
+ "serde_json",
+]
+
+[[package]]
+name = "notes-server"
+version = "0.1.0"
+dependencies = [
+ "accounts",
+ "accounts-types",
+ "axum",
+ "notes-types",
+ "rusqlite",
+ "serde_json",
+ "tokio",
+ "tower",
+ "tower-http",
+]
+
+[[package]]
+name = "notes-types"
+version = "0.1.0"
+dependencies = [
+ "serde",
+]
+
+[[package]]
 name = "objc2-core-foundation"
 version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1175,7 +1166,6 @@ checksum = "c08d65885ee38876c4f86fa503fb49d7b507c2b62552df7c70b2fce627e06381"
 [[package]]
 name = "p-rust"
 version = "0.1.0"
-source = "git+https://github.com/Yagiz243/p-rust#99111a2a315d1577c0422a5ff08a1ef108fbb8c3"
 dependencies = [
  "jni-sys 0.3.1",
  "serde",
@@ -1260,6 +1250,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e57fef6bc5981e38c2ce2d63bfa546861309f875b8a75f092d1d54ae2d64f266"
 dependencies = [
  "siphasher",
+]
+
+[[package]]
+name = "phone"
+version = "0.1.0"
+dependencies = [
+ "p-rust",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -1787,6 +1786,22 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
 
 [[package]]
+name = "shop"
+version = "0.1.0"
+dependencies = [
+ "p-rust",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "showcase"
+version = "0.1.0"
+dependencies = [
+ "p-rust",
+]
+
+[[package]]
 name = "signature"
 version = "2.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1900,24 +1915,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "taches"
-version = "0.1.0"
-dependencies = [
- "p-rust",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "telephone"
-version = "0.1.0"
-dependencies = [
- "p-rust",
- "serde",
- "serde_json",
-]
-
-[[package]]
 name = "thiserror"
 version = "2.0.24"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1952,6 +1949,15 @@ name = "tinyvec"
 version = "1.13.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "fd3ca314f692efd6c868f8408f53fe444634a845f96c028b97d35f6a1f79f0ee"
+
+[[package]]
+name = "todo"
+version = "0.1.0"
+dependencies = [
+ "p-rust",
+ "serde",
+ "serde_json",
+]
 
 [[package]]
 name = "tokio"
@@ -2263,13 +2269,6 @@ name = "version_check"
 version = "0.9.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
-
-[[package]]
-name = "vitrine"
-version = "0.1.0"
-dependencies = [
- "p-rust",
-]
 
 [[package]]
 name = "want"

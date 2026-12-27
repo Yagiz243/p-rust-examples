@@ -1,13 +1,13 @@
-# Le serveur de Palabre, avec sa page web. Utilisé par render.yaml.
-FROM rust:1-slim AS atelier
+# The chat server, with its web page. Used by render.yaml.
+FROM rust:1-slim AS build
 WORKDIR /code
 COPY . .
-RUN cargo build --profile serveur --package discussion-serveur
+RUN cargo build --profile server --package chat-server
 
 FROM debian:stable-slim
 WORKDIR /palabre
-COPY --from=atelier /code/target/serveur/discussion-serveur .
+COPY --from=build /code/target/server/chat-server .
 COPY chat/page page
 ENV PALABRE_PAGE=page PORT=10000
 USER nobody
-CMD ["./discussion-serveur"]
+CMD ["./chat-server"]

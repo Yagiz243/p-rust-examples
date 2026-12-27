@@ -12,7 +12,7 @@ use axum::http::{header, request::Parts, HeaderMap, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{any, get, post};
 use axum::{Json, Router};
-use discussion_types::*;
+use chat_types::*;
 use journal::{Journal, Resultat};
 use push::{Abonnement, Cle, Echec};
 use rand::RngCore;

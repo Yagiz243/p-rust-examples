@@ -56,7 +56,7 @@ jobs:
         run: |
           mkdir -p public
           (cd chat/app && p-rust build android)
-          cp target/p-rust/discussion.apk public/palabre.apk
+          cp target/p-rust/chat.apk public/palabre.apk
           # The test version talks to the server on this machine.
           (cd chat/app && env -u PALABRE_SERVEUR p-rust build android)
           mv public/palabre.apk target/p-rust/palabre.apk
@@ -74,25 +74,25 @@ jobs:
           nohup python3 tests/upload/serveur.py > envoi.log 2>&1 &
       - name: Build a Google Play file
         env:
-          P_RUST_CLE: essai.jks
-          P_RUST_CLE_ALIAS: essai
-          P_RUST_CLE_MOT_DE_PASSE: cle-jetable-pour-le-test
+          P_RUST_KEY: essai.jks
+          P_RUST_KEY_ALIAS: essai
+          P_RUST_KEY_PASSWORD: cle-jetable-pour-le-test
         run: |
           p-rust new app-play --framework framework/p-rust
           cd app-play
-          keytool -genkeypair -keystore essai.jks -alias essai -keyalg RSA -keysize 2048 -validity 30 -dname "CN=Essai P-Rust" -storepass "$P_RUST_CLE_MOT_DE_PASSE"
-          if p-rust build play; then echo "the com.exemple identifier should have been refused"; exit 1; fi
-          sed -i 's/com.exemple.app_play/framework.rust.app_play/' Cargo.toml
+          keytool -genkeypair -keystore essai.jks -alias essai -keyalg RSA -keysize 2048 -validity 30 -dname "CN=Essai P-Rust" -storepass "$P_RUST_KEY_PASSWORD"
+          if p-rust build play; then echo "the com.example identifier should have been refused"; exit 1; fi
+          sed -i 's/com.example.app_play/dev.prust.app_play/' Cargo.toml
           p-rust build play
           jarsigner -verify -verbose -certs target/p-rust/app-play.aab | grep -m1 "CN=Essai P-Rust"
       - name: Start the servers
         run: |
-          cargo build -p carnet-serveur -p discussion-serveur
+          cargo build -p notes-server -p chat-server
           pip install --quiet --break-system-packages websockets
-          nohup ./target/debug/discussion-serveur > discussion.log 2>&1 &
+          nohup ./target/debug/chat-server > discussion.log 2>&1 &
           sleep 2
           nohup python3 tests/friend.py > ami.log 2>&1 &
-          nohup ./target/debug/carnet-serveur > serveur.log 2>&1 &
+          nohup ./target/debug/notes-server > serveur.log 2>&1 &
       - uses: actions/upload-artifact@v5
         with:
           name: apk
@@ -149,21 +149,20 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          cp apk/boutique.apk wenze.apk
-          cp apk/taches.apk apk/compteur.apk apk/telephone.apk apk/formulaire.apk apk/palabre.apk .
+          cp apk/shop.apk apk/todo.apk apk/counter.apk apk/phone.apk apk/booking.apk apk/palabre.apk .
           cat > notes.md <<'END'
-          Demo apps built with P-Rust. The apps speak French.
+          Demo apps built with P-Rust. Palabre speaks French, the others speak English.
 
-          - `wenze`: a market with catalogue, favourites and cart
+          - `shop` and `Wenze`: a market with catalogue, favourites and cart
           - `palabre`: a chat by phone number, with voice messages, photos, videos and locations
-          - `taches`: a to-do list
-          - `compteur`: a counter
-          - `formulaire` and `Voyage`: a travel booking form
-          - `telephone`: photos, notifications, location and sharing
-          - `Vitrine`: a social feed
+          - `todo`: a to-do list
+          - `counter`: a counter
+          - `booking` and `Trip`: a travel booking form
+          - `phone`: photos, notifications, location and sharing
+          - `Showcase`: a social feed
 
           Products and prices are made up, and nothing is paid or delivered. Do not use a real password.
           END
           gh release view demo >/dev/null 2>&1 || gh release create demo --prerelease --target "$GITHUB_SHA" --title "Demo apps" --notes "Demo apps built with P-Rust."
           gh release edit demo --notes-file notes.md
-          gh release upload demo wenze.apk taches.apk compteur.apk telephone.apk formulaire.apk palabre.apk --clobber
+          gh release upload demo shop.apk todo.apk counter.apk phone.apk booking.apk palabre.apk --clobber

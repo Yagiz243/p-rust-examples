@@ -61,17 +61,17 @@ def ajouter(titre):
     faire(
         "(()=>{const f=document.querySelector('.field input');f.value=" + json.dumps(titre) + ";"
         "f.dispatchEvent(new Event('input',{bubbles:true}));"
-        "setTimeout(()=>[...document.querySelectorAll('button')].find(b=>(b.textContent+b.ariaLabel).includes('Ajouter')).click(),400)})()"
+        "setTimeout(()=>[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='Add').click(),400)})()"
     )
 
 
-etat = DONNEES / "framework.rust.taches/etat"
-ouvrir("Mes tâches", "taches")
+etat = DONNEES / "dev.prust.todo/etat"
+ouvrir("To do", "todo")
 ajouter("Essayer sur un Mac")
 capture("mac-1-taches")
 assert "Essayer sur un Mac" in etat.read_text(), "la tâche n'est pas enregistrée"
-quitter("Mes tâches", "taches")
-ouvrir("Mes tâches", "taches")
+quitter("To do", "todo")
+ouvrir("To do", "todo")
 ajouter("Deuxième ouverture")
 capture("mac-2-taches-rouvertes")
 garde = etat.read_text()
@@ -86,14 +86,14 @@ try:
     print("copier :", repr(subprocess.run(["pbpaste"], capture_output=True, text=True).stdout), touches.stderr.strip())
 except subprocess.TimeoutExpired:
     print("copier : clavier refusé")
-quitter("Mes tâches", "taches")
+quitter("To do", "todo")
 
-ouvrir("Vitrine", "vitrine")
+ouvrir("Showcase", "showcase")
 capture("mac-3-vitrine")
-faire("[...document.querySelectorAll('.chips button')].find(b=>b.textContent==='Vidéos').click()")
+faire("[...document.querySelectorAll('.chips button')].find(b=>b.textContent==='Videos').click()")
 time.sleep(3)
 capture("mac-4-videos")
-faire("[...document.querySelectorAll('nav button')].find(b=>b.textContent.includes('Profil')).click()")
+faire("[...document.querySelectorAll('nav button')].find(b=>b.textContent.includes('Profile')).click()")
 capture("mac-5-profil")
-quitter("Vitrine", "vitrine")
+quitter("Showcase", "showcase")
 print("Vitrine : réussi.")

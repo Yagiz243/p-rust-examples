@@ -1,4 +1,4 @@
-//! Comptes et sessions, partagés par les serveurs d'exemple.
+//! Accounts and sessions for the example servers.
 use argon2::password_hash::{rand_core::OsRng, PasswordHash, PasswordHasher, PasswordVerifier, SaltString};
 use argon2::Argon2;
 use axum::extract::{FromRequestParts, State};
@@ -6,165 +6,165 @@ use axum::http::{header, request::Parts, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::post;
 use axum::{Json, Router};
-use comptes_types::{Identifiants, Session};
+use accounts_types::{Credentials, Session};
 use rand::RngCore;
 use rusqlite::{params, Connection, OptionalExtension};
 use sha2::{Digest, Sha256};
 use std::sync::{Arc, Mutex};
 
-pub type Base = Arc<Mutex<Connection>>;
+pub type Db = Arc<Mutex<Connection>>;
 
-/// Une erreur : le statut HTTP et la phrase que l'application affichera.
-pub struct Erreur(pub StatusCode, pub &'static str);
+/// An error: the HTTP status and the sentence the app will show.
+pub struct Failure(pub StatusCode, pub &'static str);
 
-impl IntoResponse for Erreur {
+impl IntoResponse for Failure {
     fn into_response(self) -> Response {
         (self.0, self.1).into_response()
     }
 }
 
-impl From<rusqlite::Error> for Erreur {
+impl From<rusqlite::Error> for Failure {
     fn from(e: rusqlite::Error) -> Self {
-        eprintln!("base de données : {e}");
-        Erreur(StatusCode::INTERNAL_SERVER_ERROR, "Le serveur a eu un problème.")
+        eprintln!("database: {e}");
+        Failure(StatusCode::INTERNAL_SERVER_ERROR, "The server had a problem.")
     }
 }
 
-const REFUS: Erreur = Erreur(StatusCode::UNAUTHORIZED, "Nom ou mot de passe incorrect.");
+const REFUSED: Failure = Failure(StatusCode::UNAUTHORIZED, "Wrong name or password.");
 
-/// Ouvre la base. `tables` crée celles de l'application.
-pub fn ouvrir(chemin: &str, tables: &str) -> rusqlite::Result<Base> {
-    let base = Connection::open(chemin)?;
-    base.execute_batch(
+/// Opens the database. `tables` creates those of the app.
+pub fn open(path: &str, tables: &str) -> rusqlite::Result<Db> {
+    let db = Connection::open(path)?;
+    db.execute_batch(
         "PRAGMA foreign_keys = ON;
-         CREATE TABLE IF NOT EXISTS comptes (
-             id INTEGER PRIMARY KEY, nom TEXT NOT NULL UNIQUE COLLATE NOCASE, mot_de_passe TEXT NOT NULL);
+         CREATE TABLE IF NOT EXISTS accounts (
+             id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE COLLATE NOCASE, password TEXT NOT NULL);
          CREATE TABLE IF NOT EXISTS sessions (
-             empreinte BLOB PRIMARY KEY, compte INTEGER NOT NULL REFERENCES comptes(id),
+             digest BLOB PRIMARY KEY, account INTEGER NOT NULL REFERENCES accounts(id),
              expire INTEGER NOT NULL);",
     )?;
-    base.execute_batch(tables)?;
-    Ok(Arc::new(Mutex::new(base)))
+    db.execute_batch(tables)?;
+    Ok(Arc::new(Mutex::new(db)))
 }
 
-/// La base ne garde que l'empreinte des jetons : une copie volée ne permet pas de se connecter.
-fn empreinte(jeton: &str) -> Vec<u8> {
-    Sha256::digest(jeton).to_vec()
+/// The database only keeps a digest of the tokens: a stolen copy cannot be used to sign in.
+fn digest(token: &str) -> Vec<u8> {
+    Sha256::digest(token).to_vec()
 }
 
-fn creer_session(base: &Base, compte: i64, nom: String) -> Result<Json<Session>, Erreur> {
-    let mut octets = [0u8; 32];
-    rand::rngs::OsRng.fill_bytes(&mut octets);
-    let jeton: String = octets.iter().map(|o| format!("{o:02x}")).collect();
-    base.lock().unwrap().execute(
+fn create_session(db: &Db, account: i64, name: String) -> Result<Json<Session>, Failure> {
+    let mut bytes = [0u8; 32];
+    rand::rngs::OsRng.fill_bytes(&mut bytes);
+    let token: String = bytes.iter().map(|o| format!("{o:02x}")).collect();
+    db.lock().unwrap().execute(
         "INSERT INTO sessions VALUES (?1, ?2, unixepoch() + 30 * 86400)",
-        params![empreinte(&jeton), compte],
+        params![digest(&token), account],
     )?;
-    Ok(Json(Session { nom, jeton }))
+    Ok(Json(Session { name, token }))
 }
 
-/// Le compte connecté, trouvé grâce au jeton de la requête.
-pub struct Compte {
+/// The signed-in account, found with the token of the request.
+pub struct Account {
     pub id: i64,
-    pub nom: String,
-    empreinte: Vec<u8>,
+    pub name: String,
+    digest: Vec<u8>,
 }
 
-impl FromRequestParts<Base> for Compte {
-    type Rejection = Erreur;
+impl FromRequestParts<Db> for Account {
+    type Rejection = Failure;
 
-    async fn from_request_parts(parts: &mut Parts, base: &Base) -> Result<Self, Erreur> {
-        let refus = Erreur(StatusCode::UNAUTHORIZED, "Connecte-toi.");
-        let entete = parts.headers.get(header::AUTHORIZATION).and_then(|v| v.to_str().ok());
-        let Some(jeton) = entete.and_then(|v| v.strip_prefix("Bearer ")) else {
-            return Err(refus);
+    async fn from_request_parts(parts: &mut Parts, db: &Db) -> Result<Self, Failure> {
+        let refused = Failure(StatusCode::UNAUTHORIZED, "Sign in first.");
+        let header = parts.headers.get(header::AUTHORIZATION).and_then(|v| v.to_str().ok());
+        let Some(token) = header.and_then(|v| v.strip_prefix("Bearer ")) else {
+            return Err(refused);
         };
-        Compte::du_jeton(base, jeton)?.ok_or(refus)
+        Account::from_token(db, token)?.ok_or(refused)
     }
 }
 
-impl Compte {
-    pub fn du_jeton(base: &Base, jeton: &str) -> Result<Option<Self>, Erreur> {
-        let empreinte = empreinte(jeton);
-        let trouve = base
+impl Account {
+    pub fn from_token(db: &Db, token: &str) -> Result<Option<Self>, Failure> {
+        let digest = digest(token);
+        let found = db
             .lock()
             .unwrap()
             .query_row(
-                "SELECT id, nom FROM sessions JOIN comptes ON comptes.id = compte
-                 WHERE empreinte = ?1 AND expire > unixepoch()",
-                [&empreinte],
+                "SELECT id, name FROM sessions JOIN accounts ON accounts.id = account
+                 WHERE digest = ?1 AND expire > unixepoch()",
+                [&digest],
                 |l| Ok((l.get(0)?, l.get(1)?)),
             )
             .optional()?;
-        Ok(trouve.map(|(id, nom)| Compte { id, nom, empreinte }))
+        Ok(found.map(|(id, name)| Account { id, name, digest }))
     }
 }
 
-async fn inscription(State(base): State<Base>, Json(i): Json<Identifiants>) -> Result<Json<Session>, Erreur> {
-    let nom = i.nom.trim().to_string();
-    if nom.is_empty() || nom.chars().count() > 40 {
-        return Err(Erreur(StatusCode::BAD_REQUEST, "Écris un nom de 40 caractères au plus."));
+async fn sign_up(State(db): State<Db>, Json(i): Json<Credentials>) -> Result<Json<Session>, Failure> {
+    let name = i.name.trim().to_string();
+    if name.is_empty() || name.chars().count() > 40 {
+        return Err(Failure(StatusCode::BAD_REQUEST, "Write a name of 40 characters at most."));
     }
-    if !(8..=200).contains(&i.mot_de_passe.chars().count()) {
-        return Err(Erreur(StatusCode::BAD_REQUEST, "Choisis un mot de passe de 8 caractères ou plus."));
+    if !(8..=200).contains(&i.password.chars().count()) {
+        return Err(Failure(StatusCode::BAD_REQUEST, "Choose a password of 8 characters or more."));
     }
-    // Argon2 est lent exprès : on le fait hors des fils qui répondent aux requêtes.
-    let hache = tokio::task::spawn_blocking(move || {
-        let sel = SaltString::generate(&mut OsRng);
-        Argon2::default().hash_password(i.mot_de_passe.as_bytes(), &sel).map(|h| h.to_string())
+    // Argon2 is slow on purpose: run it away from the threads that answer requests.
+    let hash = tokio::task::spawn_blocking(move || {
+        let salt = SaltString::generate(&mut OsRng);
+        Argon2::default().hash_password(i.password.as_bytes(), &salt).map(|h| h.to_string())
     })
     .await;
-    let Ok(Ok(hache)) = hache else {
-        return Err(Erreur(StatusCode::INTERNAL_SERVER_ERROR, "Le serveur a eu un problème."));
+    let Ok(Ok(hash)) = hash else {
+        return Err(Failure(StatusCode::INTERNAL_SERVER_ERROR, "The server had a problem."));
     };
     let id = {
-        let base = base.lock().unwrap();
-        let ajoutes = base.execute(
-            "INSERT OR IGNORE INTO comptes (nom, mot_de_passe) VALUES (?1, ?2)",
-            params![nom, hache],
+        let db = db.lock().unwrap();
+        let added = db.execute(
+            "INSERT OR IGNORE INTO accounts (name, password) VALUES (?1, ?2)",
+            params![name, hash],
         )?;
-        if ajoutes == 0 {
-            return Err(Erreur(StatusCode::CONFLICT, "Ce nom est déjà pris."));
+        if added == 0 {
+            return Err(Failure(StatusCode::CONFLICT, "This name is already taken."));
         }
-        base.last_insert_rowid()
+        db.last_insert_rowid()
     };
-    creer_session(&base, id, nom)
+    create_session(&db, id, name)
 }
 
-async fn connexion(State(base): State<Base>, Json(i): Json<Identifiants>) -> Result<Json<Session>, Erreur> {
-    let compte: Option<(i64, String, String)> = base
+async fn sign_in(State(db): State<Db>, Json(i): Json<Credentials>) -> Result<Json<Session>, Failure> {
+    let account: Option<(i64, String, String)> = db
         .lock()
         .unwrap()
         .query_row(
-            "SELECT id, nom, mot_de_passe FROM comptes WHERE nom = ?1",
-            [i.nom.trim()],
+            "SELECT id, name, password FROM accounts WHERE name = ?1",
+            [i.name.trim()],
             |l| Ok((l.get(0)?, l.get(1)?, l.get(2)?)),
         )
         .optional()?;
-    let Some((id, nom, hache)) = compte else {
-        return Err(REFUS);
+    let Some((id, name, hash)) = account else {
+        return Err(REFUSED);
     };
-    let juste = tokio::task::spawn_blocking(move || {
-        PasswordHash::new(&hache)
-            .is_ok_and(|h| Argon2::default().verify_password(i.mot_de_passe.as_bytes(), &h).is_ok())
+    let correct = tokio::task::spawn_blocking(move || {
+        PasswordHash::new(&hash)
+            .is_ok_and(|h| Argon2::default().verify_password(i.password.as_bytes(), &h).is_ok())
     })
     .await
     .unwrap_or(false);
-    if !juste {
-        return Err(REFUS);
+    if !correct {
+        return Err(REFUSED);
     }
-    creer_session(&base, id, nom)
+    create_session(&db, id, name)
 }
 
-async fn deconnexion(State(base): State<Base>, compte: Compte) -> Result<StatusCode, Erreur> {
-    base.lock().unwrap().execute("DELETE FROM sessions WHERE empreinte = ?1", [compte.empreinte])?;
+async fn sign_out(State(db): State<Db>, account: Account) -> Result<StatusCode, Failure> {
+    db.lock().unwrap().execute("DELETE FROM sessions WHERE digest = ?1", [account.digest])?;
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// `/inscription`, `/connexion` et `/deconnexion`.
-pub fn routes() -> Router<Base> {
+/// `/sign-up`, `/sign-in` et `/sign-out`.
+pub fn routes() -> Router<Db> {
     Router::new()
-        .route("/inscription", post(inscription))
-        .route("/connexion", post(connexion))
-        .route("/deconnexion", post(deconnexion))
+        .route("/sign-up", post(sign_up))
+        .route("/sign-in", post(sign_in))
+        .route("/sign-out", post(sign_out))
 }

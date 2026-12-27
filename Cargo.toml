@@ -1,5 +1,5 @@
 [workspace]
-members = ["counter", "todo", "booking", "phone", "shop", "showcase", "notes/app", "notes/types", "notes/serveur", "accounts", "accounts/types", "chat/app", "chat/types", "chat/serveur"]
+members = ["counter", "todo", "booking", "phone", "shop", "showcase", "notes/app", "notes/types", "notes/server", "accounts", "accounts/types", "chat/app", "chat/types", "chat/server"]
 resolver = "2"
 
 [profile.release]
@@ -9,7 +9,7 @@ panic = "abort"
 strip = true
 
 # For servers: an error in one request must not stop the program.
-[profile.serveur]
+[profile.server]
 inherits = "release"
 opt-level = 2
 lto = false
