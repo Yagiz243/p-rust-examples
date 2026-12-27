@@ -1,0 +1,90 @@
+name: Mac
+on:
+  # The framework runs these same tests on its own changes.
+  workflow_call:
+    inputs:
+      framework: { type: string, required: true }
+  workflow_dispatch:
+    inputs:
+      framework: { description: "Branch or commit of p-rust to test", default: main }
+  schedule: [cron: "0 3 * * 1"]
+permissions:
+  contents: read
+jobs:
+  app:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+        with: { repository: Yagiz243/p-rust-examples }
+      - uses: actions/checkout@v5
+        with: { repository: Yagiz243/p-rust, ref: "${{ inputs.framework || 'main' }}", path: framework }
+      - name: Use this version of the framework
+        shell: bash
+        run: |
+          mkdir -p .cargo
+          printf '[patch."https://github.com/Yagiz243/p-rust"]\np-rust = { path = "framework/p-rust" }\n' > .cargo/config.toml
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: mac-${{ hashFiles('framework/cli/modeles/bureau/Cargo.toml', 'Cargo.lock') }}-${{ github.run_id }}
+          restore-keys: mac-${{ hashFiles('framework/cli/modeles/bureau/Cargo.toml', 'Cargo.lock') }}-
+      - name: Install the p-rust tool
+        run: cargo install --path framework/cli
+      - name: Build the apps to share
+        run: |
+          for app in showcase shop; do (cd $app && p-rust build mac); done
+          mkdir -p mac && cp target/p-rust/*-mac.zip mac/ && ls -la mac
+          app="target/p-rust/Vitrine.app"
+          lipo -archs "$app/Contents/MacOS/vitrine" | grep x86_64 | grep arm64
+          plutil -lint "$app/Contents/Info.plist"
+          codesign --verify --deep --strict "$app"
+      - name: Use the apps
+        env:
+          P_RUST_ESSAI: /tmp/p-rust-essai.js
+          VITRINE: http://localhost:3088
+        run: |
+          for app in todo showcase; do (cd $app && p-rust build mac); done
+          python3 tests/media_server.py 3088 showcase/images > /tmp/images.log 2>&1 &
+          python3 tests/mac.py
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with: { name: captures, path: captures, if-no-files-found: ignore }
+      - uses: actions/upload-artifact@v5
+        with: { name: mac, path: mac }
+  # Screenshots of the last run, readable from a phone.
+  screenshots:
+    needs: app
+    if: ${{ !cancelled() && contains(fromJSON('["success", "failure"]'), needs.app.result) && github.repository == 'Yagiz243/p-rust-examples' }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v5
+        with: { name: captures, path: screenshots }
+      - name: Update the screenshots-mac branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd screenshots
+          git init -q -b screenshots-mac
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- *.png
+          git commit -qm "Screenshots of ${{ github.sha }}"
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}" screenshots-mac
+  publish:
+    permissions:
+      contents: write
+    needs: app
+    if: github.repository == 'Yagiz243/p-rust-examples' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v5
+        with: { name: mac }
+      - env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
+        run: |
+          gh release view demo >/dev/null 2>&1 || gh release create demo --prerelease --target "$GITHUB_SHA" --title "Demo apps" --notes "Demo apps built with P-Rust."
+          gh release upload demo Vitrine-mac.zip Wenze-mac.zip --clobber

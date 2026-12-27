@@ -1,0 +1,169 @@
+name: Android
+on:
+  push:
+    branches: [main]
+    paths: ["**/*.rs", "**/Cargo.toml", "tests/**", ".github/workflows/android.yml"]
+  # The framework runs these same tests on its own changes.
+  workflow_call:
+    inputs:
+      framework: { type: string, required: true }
+  workflow_dispatch:
+    inputs:
+      framework: { description: "Branch or commit of p-rust to test", default: main }
+permissions:
+  contents: read
+env:
+  ANDROID_USER_HOME: /home/runner/.android
+jobs:
+  # Keeps the same test signature between versions: without it, Android refuses updates.
+  signature:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/cache@v4
+        with: { path: ~/.android/debug.keystore, key: signature-essai-v2 }
+      - run: |
+          mkdir -p ~/.android
+          test -f ~/.android/debug.keystore || keytool -genkeypair -keystore ~/.android/debug.keystore -storetype pkcs12 -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -storepass android -keypass android -dname "CN=Essai P-Rust"
+  apk:
+    needs: signature
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+        with: { repository: Yagiz243/p-rust-examples }
+      - uses: actions/checkout@v5
+        with: { repository: Yagiz243/p-rust, ref: "${{ inputs.framework || 'main' }}", path: framework }
+      - name: Use this version of the framework
+        shell: bash
+        run: |
+          mkdir -p .cargo
+          printf '[patch."https://github.com/Yagiz243/p-rust"]\np-rust = { path = "framework/p-rust" }\n' > .cargo/config.toml
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/cache/restore@v4
+        with: { path: ~/.android/debug.keystore, key: signature-essai-v2, fail-on-cache-miss: true }
+      - name: Rust tests
+        run: cargo test --workspace
+      - name: Install the p-rust tool
+        run: cargo install --path framework/cli
+      - name: Build the example APKs
+        run: |
+          for app in counter todo shop phone booking notes/app; do (cd "$app" && p-rust build android); done
+      - name: Build the chat APK for the online server
+        env:
+          PALABRE_SERVEUR: https://palabre-4ja8.onrender.com
+        run: |
+          mkdir -p public
+          (cd chat/app && p-rust build android)
+          cp target/p-rust/discussion.apk public/palabre.apk
+          # The test version talks to the server on this machine.
+          (cd chat/app && env -u PALABRE_SERVEUR p-rust build android)
+          mv public/palabre.apk target/p-rust/palabre.apk
+      - name: Create a new app
+        run: |
+          p-rust doctor
+          p-rust new premiere-app --framework framework/p-rust
+          cd premiere-app && cargo test
+      - name: Prepare the photo upload test
+        run: |
+          pip install --quiet --break-system-packages pillow
+          python3 tests/upload/photo.py photo.jpg
+          p-rust new envoi-photo --framework framework/p-rust
+          cp tests/upload/lib.rs envoi-photo/src/lib.rs
+          nohup python3 tests/upload/serveur.py > envoi.log 2>&1 &
+      - name: Build a Google Play file
+        env:
+          P_RUST_CLE: essai.jks
+          P_RUST_CLE_ALIAS: essai
+          P_RUST_CLE_MOT_DE_PASSE: cle-jetable-pour-le-test
+        run: |
+          p-rust new app-play --framework framework/p-rust
+          cd app-play
+          keytool -genkeypair -keystore essai.jks -alias essai -keyalg RSA -keysize 2048 -validity 30 -dname "CN=Essai P-Rust" -storepass "$P_RUST_CLE_MOT_DE_PASSE"
+          if p-rust build play; then echo "the com.exemple identifier should have been refused"; exit 1; fi
+          sed -i 's/com.exemple.app_play/framework.rust.app_play/' Cargo.toml
+          p-rust build play
+          jarsigner -verify -verbose -certs target/p-rust/app-play.aab | grep -m1 "CN=Essai P-Rust"
+      - name: Start the servers
+        run: |
+          cargo build -p carnet-serveur -p discussion-serveur
+          pip install --quiet --break-system-packages websockets
+          nohup ./target/debug/discussion-serveur > discussion.log 2>&1 &
+          sleep 2
+          nohup python3 tests/friend.py > ami.log 2>&1 &
+          nohup ./target/debug/carnet-serveur > serveur.log 2>&1 &
+      - uses: actions/upload-artifact@v5
+        with:
+          name: apk
+          path: target/p-rust/*.apk
+      - name: Turn on KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Use the apps in the emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: python3 tests/android.py
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with: { name: captures, path: captures, if-no-files-found: ignore }
+  # Screenshots of the last run, readable from a phone.
+  screenshots:
+    needs: apk
+    if: ${{ !cancelled() && contains(fromJSON('["success", "failure"]'), needs.apk.result) && github.repository == 'Yagiz243/p-rust-examples' }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v5
+        with: { name: captures, path: screenshots }
+      - name: Update the screenshots-android branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd screenshots
+          git init -q -b screenshots-android
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- *.png
+          git commit -qm "Screenshots of ${{ github.sha }}"
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}" screenshots-android
+  # Updates the public downloads.
+  publish:
+    needs: apk
+    if: github.repository == 'Yagiz243/p-rust-examples' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v5
+        with: { name: apk, path: apk }
+      - name: Upload
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cp apk/boutique.apk wenze.apk
+          cp apk/taches.apk apk/compteur.apk apk/telephone.apk apk/formulaire.apk apk/palabre.apk .
+          cat > notes.md <<'END'
+          Demo apps built with P-Rust. The apps speak French.
+
+          - `wenze`: a market with catalogue, favourites and cart
+          - `palabre`: a chat by phone number, with voice messages, photos, videos and locations
+          - `taches`: a to-do list
+          - `compteur`: a counter
+          - `formulaire` and `Voyage`: a travel booking form
+          - `telephone`: photos, notifications, location and sharing
+          - `Vitrine`: a social feed
+
+          Products and prices are made up, and nothing is paid or delivered. Do not use a real password.
+          END
+          gh release view demo >/dev/null 2>&1 || gh release create demo --prerelease --target "$GITHUB_SHA" --title "Demo apps" --notes "Demo apps built with P-Rust."
+          gh release edit demo --notes-file notes.md
+          gh release upload demo wenze.apk taches.apk compteur.apk telephone.apk formulaire.apk palabre.apk --clobber

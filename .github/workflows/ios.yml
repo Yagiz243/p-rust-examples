@@ -1,0 +1,86 @@
+name: iOS
+on:
+  # The framework runs these same tests on its own changes.
+  workflow_call:
+    inputs:
+      framework: { type: string, required: true }
+  workflow_dispatch:
+    inputs:
+      framework: { description: "Branch or commit of p-rust to test", default: main }
+  schedule: [cron: "0 3 * * 1"]
+permissions:
+  contents: read
+jobs:
+  simulateur:
+    runs-on: macos-15
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v5
+        with: { repository: Yagiz243/p-rust-examples }
+      - uses: actions/checkout@v5
+        with: { repository: Yagiz243/p-rust, ref: "${{ inputs.framework || 'main' }}", path: framework }
+      - name: Use this version of the framework
+        shell: bash
+        run: |
+          mkdir -p .cargo
+          printf '[patch."https://github.com/Yagiz243/p-rust"]\np-rust = { path = "framework/p-rust" }\n' > .cargo/config.toml
+      - name: Install the p-rust tool
+        run: |
+          xcodebuild -version
+          cargo install --path framework/cli
+      - name: Install the apps in the simulator
+        run: |
+          p-rust new premiere-app --framework framework/p-rust
+          export VITRINE=http://localhost:3088
+          for app in showcase counter todo shop phone booking chat/app premiere-app; do
+            (cd "$app" && p-rust run ios)
+          done
+      - name: Xcode project for a real iPhone
+        run: |
+          cd counter && p-rust build ios
+          cd ../target/p-rust/ios/compteur
+          xcodebuild -quiet -project App.xcodeproj -target App -configuration Release -sdk iphoneos SYMROOT=build OBJROOT=build/obj CODE_SIGNING_ALLOWED=NO build
+      - name: Start the chat server and the automatic friend
+        run: |
+          python3 -m venv /tmp/py && /tmp/py/bin/pip install --quiet websockets pillow
+          cargo build -p discussion-serveur
+          nohup ./target/debug/discussion-serveur > /tmp/serveur.log 2>&1 &
+          sleep 2
+          nohup /tmp/py/bin/python tests/friend.py > /tmp/ami.log 2>&1 &
+      - name: Use the apps in the simulator
+        run: |
+          nohup python3 tests/media_server.py 3088 showcase/images > /tmp/images.log 2>&1 &
+          mkdir -p /tmp/captures-ios
+          xcrun simctl location booted set -4.325,15.322
+          xcrun simctl status_bar booted override --time 9:41 --batteryState charged --batteryLevel 100
+          UDID=$(xcrun simctl list devices booted --json | python3 -c 'import json,sys; print([a["udid"] for l in json.load(sys.stdin)["devices"].values() for a in l][0])')
+          cd tests/ios
+          xcodebuild test -project Essai.xcodeproj -scheme Essai -destination "id=$UDID" -derivedDataPath /tmp/essai CODE_SIGNING_ALLOWED=NO 2>&1 | grep -E "error|Test Case|Executed|failed|TEST" 
+          exit ${PIPESTATUS[0]}
+      - name: Chat server logs
+        if: always()
+        run: cat /tmp/ami.log /tmp/serveur.log
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with: { name: captures-ios, path: /tmp/captures-ios, if-no-files-found: ignore }
+  # Screenshots of the last run, readable from a phone.
+  screenshots:
+    needs: simulateur
+    if: ${{ !cancelled() && contains(fromJSON('["success", "failure"]'), needs.simulateur.result) && github.repository == 'Yagiz243/p-rust-examples' }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v5
+        with: { name: captures-ios, path: screenshots }
+      - name: Update the screenshots-ios branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd screenshots
+          git init -q -b screenshots-ios
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- *.png
+          git commit -qm "Screenshots of ${{ github.sha }}"
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}" screenshots-ios

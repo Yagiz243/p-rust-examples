@@ -1,0 +1,16 @@
+[workspace]
+members = ["counter", "todo", "booking", "phone", "shop", "showcase", "notes/app", "notes/types", "notes/serveur", "accounts", "accounts/types", "chat/app", "chat/types", "chat/serveur"]
+resolver = "2"
+
+[profile.release]
+opt-level = "z"
+lto = true
+panic = "abort"
+strip = true
+
+# For servers: an error in one request must not stop the program.
+[profile.serveur]
+inherits = "release"
+opt-level = 2
+lto = false
+panic = "unwind"

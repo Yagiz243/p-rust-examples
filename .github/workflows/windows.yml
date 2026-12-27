@@ -1,0 +1,95 @@
+name: Windows
+on:
+  push:
+    branches: [main]
+    paths: ["**/*.rs", "**/Cargo.toml", "tests/**", ".github/workflows/windows.yml"]
+  # The framework runs these same tests on its own changes.
+  workflow_call:
+    inputs:
+      framework: { type: string, required: true }
+  workflow_dispatch:
+    inputs:
+      framework: { description: "Branch or commit of p-rust to test", default: main }
+permissions:
+  contents: read
+jobs:
+  exe:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults:
+      run: { shell: bash }
+    steps:
+      - uses: actions/checkout@v5
+        with: { repository: Yagiz243/p-rust-examples }
+      - uses: actions/checkout@v5
+        with: { repository: Yagiz243/p-rust, ref: "${{ inputs.framework || 'main' }}", path: framework }
+      - name: Use this version of the framework
+        shell: bash
+        run: |
+          mkdir -p .cargo
+          printf '[patch."https://github.com/Yagiz243/p-rust"]\np-rust = { path = "framework/p-rust" }\n' > .cargo/config.toml
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: windows-${{ hashFiles('framework/cli/modeles/bureau/Cargo.toml', 'Cargo.lock') }}-${{ github.run_id }}
+          restore-keys: windows-${{ hashFiles('framework/cli/modeles/bureau/Cargo.toml', 'Cargo.lock') }}-
+      - name: Install the p-rust tool
+        run: cargo install --path framework/cli
+      - run: p-rust doctor
+      - name: Build the .exe files
+        run: |
+          for app in booking shop; do (cd $app && p-rust build windows); done
+          mkdir -p exe
+          (cd chat/app && PALABRE_SERVEUR=https://palabre-4ja8.onrender.com p-rust build windows)
+          cp target/p-rust/*.exe exe/
+          ls -la exe
+          # The same apps, with the port that lets the test drive them.
+          export P_RUST_PORT_ESSAI=9222 PALABRE_SERVEUR=http://localhost:3002
+          for app in booking shop chat/app; do (cd $app && p-rust build windows); done
+      - name: Use the apps
+        run: |
+          pip install --quiet playwright pillow
+          cargo build -p discussion-serveur
+          ./target/debug/discussion-serveur > serveur.log 2>&1 &
+          python -X utf8 tests/windows.py; code=$?; cat serveur.log; exit $code
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with: { name: captures, path: captures }
+      - uses: actions/upload-artifact@v5
+        with: { name: exe, path: exe }
+  # Screenshots of the last run, readable from a phone.
+  screenshots:
+    needs: exe
+    if: ${{ !cancelled() && contains(fromJSON('["success", "failure"]'), needs.exe.result) && github.repository == 'Yagiz243/p-rust-examples' }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v5
+        with: { name: captures, path: screenshots }
+      - name: Update the screenshots-windows branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd screenshots
+          git init -q -b screenshots-windows
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- *.png
+          git commit -qm "Screenshots of ${{ github.sha }}"
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}" screenshots-windows
+  publish:
+    permissions:
+      contents: write
+    needs: exe
+    if: github.repository == 'Yagiz243/p-rust-examples' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v5
+        with: { name: exe }
+      - env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
+        run: |
+          gh release view demo >/dev/null 2>&1 || gh release create demo --prerelease --target "$GITHUB_SHA" --title "Demo apps" --notes "Demo apps built with P-Rust."
+          gh release upload demo Voyage.exe Wenze.exe Palabre.exe --clobber
