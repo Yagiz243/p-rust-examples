@@ -29,8 +29,8 @@ jobs:
           path: |
             ~/.cargo/registry
             target
-          key: mac-${{ hashFiles('framework/cli/modeles/bureau/Cargo.toml', 'Cargo.lock') }}-${{ github.run_id }}
-          restore-keys: mac-${{ hashFiles('framework/cli/modeles/bureau/Cargo.toml', 'Cargo.lock') }}-
+          key: mac-${{ hashFiles('framework/cli/modeles/bureau/Cargo.modele.toml', 'Cargo.lock') }}-${{ github.run_id }}
+          restore-keys: mac-${{ hashFiles('framework/cli/modeles/bureau/Cargo.modele.toml', 'Cargo.lock') }}-
       - name: Install the p-rust tool
         run: cargo install --path framework/cli
       - name: Build the apps to share
