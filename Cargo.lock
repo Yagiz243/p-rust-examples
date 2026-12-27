@@ -1166,6 +1166,7 @@ checksum = "c08d65885ee38876c4f86fa503fb49d7b507c2b62552df7c70b2fce627e06381"
 [[package]]
 name = "p-rust"
 version = "0.1.0"
+source = "git+https://github.com/Yagiz243/p-rust#38e6ce895ed5d7ac936e7faf706adfaad7474bca"
 dependencies = [
  "jni-sys 0.3.1",
  "serde",
