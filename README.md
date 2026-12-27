@@ -6,12 +6,12 @@ The apps speak French for now.
 
 | Example | What it shows | Try it |
 |---|---|---|
-| [`counter`](counter) | The smallest app | [Web](https://raw.githack.com/Yagiz243/p-rust-examples/main/web/counter.html) · [Android](https://github.com/Yagiz243/p-rust-examples/releases/download/demo/compteur.apk) |
-| [`todo`](todo) | A list, a detail page, themes, saved data | [Web](https://raw.githack.com/Yagiz243/p-rust-examples/main/web/todo.html) · [Android](https://github.com/Yagiz243/p-rust-examples/releases/download/demo/taches.apk) |
-| [`booking`](booking) | A form: lists, dates, slider, checkboxes | [Web](https://raw.githack.com/Yagiz243/p-rust-examples/main/web/booking.html) · [Android](https://github.com/Yagiz243/p-rust-examples/releases/download/demo/formulaire.apk) · [Windows](https://github.com/Yagiz243/p-rust-examples/releases/download/demo/Voyage.exe) |
-| [`phone`](phone) | Photos, notifications, location, sharing | [Web](https://raw.githack.com/Yagiz243/p-rust-examples/main/web/phone.html) · [Android](https://github.com/Yagiz243/p-rust-examples/releases/download/demo/telephone.apk) |
-| [`shop`](shop) | A market: catalogue, favourites, cart, orders | [Web](https://raw.githack.com/Yagiz243/p-rust-examples/main/web/shop.html) · [Android](https://github.com/Yagiz243/p-rust-examples/releases/download/demo/wenze.apk) · [Windows](https://github.com/Yagiz243/p-rust-examples/releases/download/demo/Wenze.exe) · [Mac](https://github.com/Yagiz243/p-rust-examples/releases/download/demo/Wenze-mac.zip) |
-| [`showcase`](showcase) | A social feed: stories, full-screen videos, calendar, map, messages | [Web](https://raw.githack.com/Yagiz243/p-rust-examples/main/web/showcase.html) · [Mac](https://github.com/Yagiz243/p-rust-examples/releases/download/demo/Vitrine-mac.zip) |
+| [`counter`](counter) | The smallest app | [Web](https://yagiz243.github.io/p-rust-examples/web/counter.html) · [Android](https://github.com/Yagiz243/p-rust-examples/releases/download/demo/compteur.apk) |
+| [`todo`](todo) | A list, a detail page, themes, saved data | [Web](https://yagiz243.github.io/p-rust-examples/web/todo.html) · [Android](https://github.com/Yagiz243/p-rust-examples/releases/download/demo/taches.apk) |
+| [`booking`](booking) | A form: lists, dates, slider, checkboxes | [Web](https://yagiz243.github.io/p-rust-examples/web/booking.html) · [Android](https://github.com/Yagiz243/p-rust-examples/releases/download/demo/formulaire.apk) · [Windows](https://github.com/Yagiz243/p-rust-examples/releases/download/demo/Voyage.exe) |
+| [`phone`](phone) | Photos, notifications, location, sharing | [Web](https://yagiz243.github.io/p-rust-examples/web/phone.html) · [Android](https://github.com/Yagiz243/p-rust-examples/releases/download/demo/telephone.apk) |
+| [`shop`](shop) | A market: catalogue, favourites, cart, orders | [Web](https://yagiz243.github.io/p-rust-examples/web/shop.html) · [Android](https://github.com/Yagiz243/p-rust-examples/releases/download/demo/wenze.apk) · [Windows](https://github.com/Yagiz243/p-rust-examples/releases/download/demo/Wenze.exe) · [Mac](https://github.com/Yagiz243/p-rust-examples/releases/download/demo/Wenze-mac.zip) |
+| [`showcase`](showcase) | A social feed: stories, full-screen videos, calendar, map, messages | [Web](https://yagiz243.github.io/p-rust-examples/web/showcase.html) · [Mac](https://github.com/Yagiz243/p-rust-examples/releases/download/demo/Vitrine-mac.zip) |
 | [`notes`](notes) | An app and its Rust server, with accounts | On your computer |
 | [`chat`](chat) | A real-time chat and its Rust server | [Android](https://github.com/Yagiz243/p-rust-examples/releases/download/demo/palabre.apk) · [Windows](https://github.com/Yagiz243/p-rust-examples/releases/download/demo/Palabre.exe) |
 
